@@ -11,6 +11,7 @@ mod fptn;
 mod geo;
 mod wg;
 mod dns;
+mod speedtest;
 mod proxy;
 mod vless;
 mod vcredist;
@@ -311,6 +312,7 @@ pub fn run() {
             dns::dns_apply,
             dns::dns_reset,
             dns::dns_ping,
+            speedtest::speed_test,
             vless::vless_status,
             vless::vless_connect,
             vless::vless_disconnect,

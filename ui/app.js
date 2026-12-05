@@ -34,7 +34,7 @@
   if (appMode) document.body.classList.add('app');
   var installed = function (id) { var c = S.comps.filter(function (x) { return x.id === id; })[0]; return !!(c && c.cur); };
   var live = function () { return S.comps.filter(function (c) { return !SOON[c.id]; }); };
-  var PAGES = ['home', 'discord', 'telegram', 'vless', 'proxy', 'wg', 'dns', 'fptn', 'security', 'updates', 'settings'];
+  var PAGES = ['home', 'discord', 'telegram', 'vless', 'proxy', 'wg', 'dns', 'fptn', 'speed', 'security', 'updates', 'settings'];
   var SUFFIX = ['', 'ALT'];
   for (var q = 2; q <= 13; q++) SUFFIX.push('ALT' + q);
   SUFFIX = SUFFIX.concat(['EXP', 'FAKE TLS AUTO', 'FAKE TLS AUTO ALT', 'FAKE TLS AUTO ALT2', 'FAKE TLS AUTO ALT3', 'SIMPLE FAKE', 'SIMPLE FAKE ALT', 'SIMPLE FAKE ALT2']);
@@ -53,6 +53,7 @@
     { id: 'video', label: 'YouTube: видео', host: 'redirector.googlevideo.com' }
   ];
   var scanning = null, flash = null, testing = false, probing = false, testRan = [], testCancel = false;
+  var speedTestState = { running: false, result: null, error: '' };
 
   var S = {
     page: 'home',
@@ -653,7 +654,91 @@
   function renderAll() {
     renderSide(); renderCards(); renderTray(); renderHeads(); renderLog();
     renderInstall(); renderDiscord(); renderTelegram(); renderFptn(); renderWg(); renderDn(); renderVless(); renderProxy();
-    renderVersions(); renderNotes(); renderSecurity(); renderAdmin(); sync(); syncTray();
+    renderVersions(); renderNotes(); renderSecurity(); renderAdmin(); sync(); syncTray(); renderSpeedTest();
+  }
+
+  function renderSpeedTest() {
+    var button = $('#speedStart'), status = $('#speedStatus');
+    if (!button || !status) return;
+    var result = speedTestState.result;
+    var activity = $('#speedActivity'), details = $('#speedDetails');
+    button.disabled = speedTestState.running;
+    button.setAttribute('aria-busy', String(speedTestState.running));
+    button.classList.toggle('is-running', speedTestState.running);
+    if (activity) activity.hidden = !speedTestState.running;
+    if (details) details.hidden = !result;
+    var label = $('#speedStartLabel');
+    if (label) label.textContent = speedTestState.running ? 'Проверяем…' : result ? 'Ещё раз' : 'Старт';
+    status.textContent = speedTestState.error || (speedTestState.running
+      ? 'Проверяем задержку, затем загрузку и отдачу…'
+      : result ? 'Готово. Показаны медианы повторных замеров.' : 'Нажмите «Старт», чтобы начать проверку.');
+    var latency = $('#speedLatency'), download = $('#speedDownload'), upload = $('#speedUpload');
+    if (latency) latency.textContent = result ? String(Math.round(result.latency_ms)) : '—';
+    if (download) download.textContent = result && isFinite(Number(result.download_mbps)) ? Number(result.download_mbps).toFixed(1) : '—';
+    if (upload) upload.textContent = result && isFinite(Number(result.upload_mbps)) ? Number(result.upload_mbps).toFixed(1) : '—';
+
+    function value(value, digits) {
+      var n = Number(value);
+      return isFinite(n) ? n.toFixed(digits) : '—';
+    }
+    function setText(id, text) {
+      var element = $(id);
+      if (element) element.textContent = text;
+    }
+    setText('#speedLatencyRange', result ? value(result.latency_min_ms, 0) + '–' + value(result.latency_max_ms, 0) + ' мс' : '—');
+    setText('#speedDownloadRange', result ? value(result.download_min_mbps, 1) + '–' + value(result.download_max_mbps, 1) + ' Мбит/с' : '—');
+    setText('#speedDownloadSpread', result ? value(result.download_spread_pct, 1) + '%' : '—');
+    setText('#speedUploadRange', result ? value(result.upload_min_mbps, 1) + '–' + value(result.upload_max_mbps, 1) + ' Мбит/с' : '—');
+    setText('#speedUploadSpread', result ? value(result.upload_spread_pct, 1) + '%' : '—');
+    setText('#speedDuration', result ? value(Number(result.duration_ms) / 1000, 1) + ' с' : '—');
+
+    var stability = $('#speedStability');
+    if (stability) {
+      stability.classList.remove('stable-high', 'stable-medium', 'stable-low');
+      if (!result) {
+        stability.textContent = '—';
+      } else {
+        var spread = Math.max(Number(result.download_spread_pct) || 0, Number(result.upload_spread_pct) || 0);
+        var level = spread <= 10 ? 'high' : spread <= 25 ? 'medium' : 'low';
+        stability.textContent = level === 'high' ? 'Высокая' : level === 'medium' ? 'Средняя' : 'Низкая';
+        stability.classList.add('stable-' + level);
+        setText('#speedStabilityMeta', 'разброс до ' + spread.toFixed(1) + '%');
+      }
+    }
+    if (!result) setText('#speedStabilityMeta', 'Разброс повторных проб');
+
+    if (result) {
+      var downBytes = Number(result.downloaded_bytes), upBytes = Number(result.uploaded_bytes);
+      if (isFinite(downBytes) && isFinite(upBytes)) {
+        var mib = 1024 * 1024;
+        setText('#speedTraffic', ((downBytes + upBytes) / mib).toFixed(2) + ' МиБ всего · ↓ ' + (downBytes / mib).toFixed(2) + ' · ↑ ' + (upBytes / mib).toFixed(2));
+      } else {
+        setText('#speedTraffic', '—');
+      }
+    } else {
+      setText('#speedTraffic', '—');
+    }
+  }
+
+  function runSpeedTest() {
+    if (speedTestState.running) return;
+    if (!inTauri) {
+      speedTestState.error = 'Проверка доступна в установленном приложении Бунт.';
+      renderSpeedTest();
+      return;
+    }
+    speedTestState.running = true;
+    speedTestState.result = null;
+    speedTestState.error = '';
+    renderSpeedTest();
+    T.core.invoke('speed_test').then(function (result) {
+      speedTestState.result = result;
+    }).catch(function (error) {
+      speedTestState.error = 'Не удалось выполнить проверку: ' + String(error).slice(0, 220);
+    }).then(function () {
+      speedTestState.running = false;
+      renderSpeedTest();
+    });
   }
 
   /* жёлтая подсветка пункта настроек: гаснет по таймеру или как только пользователь нажал на пункт */
@@ -1390,6 +1475,26 @@
     if (last === 'custom' && (d.c1 || '').trim()) { dApply('custom'); return; }
     dApply(known ? last : (d.presets[0] ? d.presets[0].id : 'cloudflare'));
   }
+
+  function dDohToggle() {
+    var d = S.dn, enabled = !!d.config.doh;
+    function reject(message) {
+      d.config.doh = !enabled;
+      renderAll();
+      if (message) toast(message, 'warn');
+    }
+    if (!inTauri) { reject('Смена DNS работает в приложении Бунт.'); return; }
+    if (d.busy || d.vpn) { reject('Сначала завершите текущую операцию и отключите VPN.'); return; }
+    var p = d.presets.filter(function (x) { return x.id === d.active; })[0];
+    if (!d.doh_supported || !p || !p.doh) {
+      reject('Выберите поддерживаемый DNS-пресет на Windows 11, чтобы изменить DoH.');
+      return;
+    }
+    if (!dnSel().length) { reject('Отметьте хотя бы один адаптер.'); return; }
+    if (adminNeeded()) { reject(''); return; }
+    dApply(p.id);
+  }
+
   function dApply(id) {
     var d = S.dn;
     if (!inTauri) { toast('Смена DNS работает в приложении Бунт.', 'warn'); return; }
@@ -1455,7 +1560,14 @@
     var v = $('#dVpn'); if (v) v.hidden = !d.vpn;
     var cb = $('#dCustomBtn'); if (cb) cb.disabled = off;
     var pb = $('#dPingBtn'); if (pb) { pb.disabled = d.pinging; pb.textContent = d.pinging ? 'Проверяем…' : 'Проверить скорость'; }
-    var dr = $('#dDohRow'); if (dr) dr.style.opacity = d.doh_supported || !d.loaded ? '' : '.5';
+    var activeDohPreset = d.presets.filter(function (p) { return p.id === d.active; })[0];
+    var dohReady = d.doh_supported && !!activeDohPreset && !!activeDohPreset.doh;
+    var dr = $('#dDohRow');
+    if (dr) {
+      dr.style.opacity = dohReady || !d.loaded ? '' : '.5';
+      var dohSwitch = dr.querySelector('[data-sw="dn.config.doh"]');
+      if (dohSwitch) dohSwitch.disabled = !d.loaded || !dohReady || off;
+    }
     var sn = $('#dSnapNote'); if (sn) sn.textContent = d.has_snapshot ? 'Бунт запомнил DNS, который стоял до первой смены' : 'Появятся после первой смены DNS';
     var rs = $('#dRestore'); if (rs) rs.disabled = !d.has_snapshot || off;
     var m = $('#dMsg'); if (m) { m.hidden = !d.msg; m.textContent = d.msg; }
@@ -2590,6 +2702,7 @@
     vSubAdd: vSubAdd, vSubRefresh: function (a) { vSubRefresh(a); }, vSubRemove: function (a) { vSubRemove(a); },
     pickWg: function () { $('#wgFile').click(); },
     dToggle: function () { dToggle(); }, dApply: function (a) { dApply(a); }, dApplyCustom: function () { dApply('custom'); }, dReset: function (a) { dReset(a); }, dPing: dPing, dAd: function (a) { dAd(a); },
+    speedTest: runSpeedTest,
     vpnSwitch: function (a) { vpnSwitch(a); },
     wPaste: function () { S.w.paste = !S.w.paste; renderAll(); },
     wImportText: wImportText, wRepair: wRepair, wLog: wLog,
@@ -2641,6 +2754,7 @@
       if (d.sw === 'tgc.autostart') { tgAutostart(S.tgc.autostart); renderAll(); return; }
       if (d.sw.indexOf('tgc.') === 0) { renderAll(); tgAuto(); return; }
       if (d.sw.indexOf('w.config.') === 0) { wSaveConfig(); renderAll(); return; }
+      if (d.sw === 'dn.config.doh') { dDohToggle(); return; }
       if (d.sw.indexOf('dn.') === 0) { renderAll(); return; }
       if (d.sw === 'v.config.sub_auto') { vSave(); if (S.v.config.sub_auto) vAutoSubs(); return; }
       if (d.sw.indexOf('v.config.') === 0) { vApplyNote(); vSave(); return; }
