@@ -35,6 +35,7 @@
     <symbol id="i-tunnel" viewBox="0 0 24 24"><path d="M4 19v-6a8 8 0 0 1 16 0v6M9 19v-6a3 3 0 0 1 6 0v6"/></symbol>
     <symbol id="i-min" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
     <symbol id="i-max" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></symbol>
+    <symbol id="i-runner" viewBox="54 82 692 498"><g stroke="currentColor" stroke-linecap="round" fill="none"><path stroke-width="20" d="M267 122H480M76 221H290M144 335H357M64 463H256"/><path stroke-width="58" d="M378 244C405 207 435 196 470 196C510 196 535 207 575 232C593 241 608 244 625 244C665 244 692 222 716 193"/><path stroke-width="58" d="M304 411C320 421 337 425 357 425C410 425 445 394 466 360"/></g><circle cx="600" cy="140" r="55.5" fill="currentColor" stroke="none"/><path d="M498 222L590 252L529 367C555 382 580 401 605 420C625 443 640 485 659 524C670 553 622 576 608 547L568 462C563 454 556 449 548 443C520 424 495 411 469 401L430 390L440 336Z" fill="currentColor" stroke="none"/></symbol>
   </defs>
 </svg>
 
@@ -67,6 +68,7 @@
             <button class="nav" data-go="wg"><svg class="ic"><use href="#i-vpn"/></svg>WireGuard<span class="beta">beta</span></button>
             <button class="nav" data-go="dns"><svg class="ic"><use href="#i-globe"/></svg>DNS</button>
             <button class="nav" data-go="fptn"><svg class="ic"><use href="#i-tunnel"/></svg>FPTN<span class="beta">beta</span></button>
+            <button class="nav" data-go="speed"><svg class="ic"><use href="#i-runner"/></svg>Проверка скорости</button>
             <button class="nav" data-go="security"><svg class="ic"><use href="#i-shield"/></svg>Безопасность</button>
             <button class="nav" data-go="updates"><svg class="ic"><use href="#i-download"/></svg>Обновления<span class="nav-dot" id="navDot" hidden></span></button>
             <button class="nav" data-go="settings"><svg class="ic"><use href="#i-sliders"/></svg>Настройки</button>
@@ -677,6 +679,56 @@
                 </div>
               </div>
             </div>
+            </div>
+          </section>
+
+          <section data-page="speed" hidden>
+            <div class="page-head">
+              <div>
+                <h1>Проверка скорости</h1>
+                <p class="sub">Измерьте задержку, загрузку и отдачу через текущий интернет-маршрут.</p>
+              </div>
+            </div>
+            <div class="panel speed-check">
+              <div class="speed-start-wrap">
+                <button class="speed-start" id="speedStart" type="button" data-act="speedTest" aria-describedby="speedDisclosure" aria-busy="false"><span id="speedStartLabel">Старт</span></button>
+                <div class="speed-activity" id="speedActivity" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                <p class="note" id="speedStatus" role="status" aria-live="polite">Нажмите «Старт», чтобы начать проверку.</p>
+              </div>
+              <div class="speed-metrics" aria-label="Результаты проверки скорости">
+                <button class="speed-metric speed-metric-click" id="speedLatencyCard" type="button" data-act="speedChart" data-arg="latency" aria-controls="speedChart" aria-expanded="false" disabled><span>Задержка</span><strong id="speedLatency">—</strong><small class="speed-quality" id="speedLatencyQuality">—</small><small>мс · медиана 7 проб</small></button>
+                <button class="speed-metric speed-metric-click" id="speedDownloadCard" type="button" data-act="speedChart" data-arg="download" aria-controls="speedChart" aria-expanded="false" disabled><span>Загрузка</span><strong id="speedDownload">—</strong><small class="speed-quality" id="speedDownloadQuality">—</small><small>Мбит/с · медиана 5 проб</small></button>
+                <button class="speed-metric speed-metric-click" id="speedUploadCard" type="button" data-act="speedChart" data-arg="upload" aria-controls="speedChart" aria-expanded="false" disabled><span>Отдача</span><strong id="speedUpload">—</strong><small class="speed-quality" id="speedUploadQuality">—</small><small>Мбит/с · медиана 5 проб</small></button>
+                <div class="speed-metric"><span>Сходимость</span><strong id="speedStability">—</strong><small id="speedStabilityMeta">Разброс повторных проб</small></div>
+              </div>
+              <p class="note speed-chart-hint" id="speedChartHint" hidden>Нажмите на задержку, загрузку или отдачу, чтобы открыть график отдельных проб.</p>
+              <section class="speed-chart" id="speedChart" aria-live="polite" hidden>
+                <div class="speed-chart-head"><h3 id="speedChartTitle">График замеров</h3><button class="btn sm" type="button" data-act="speedChartClose">Закрыть график</button></div>
+                <div class="speed-chart-canvas" id="speedChartCanvas"></div>
+                <p class="note" id="speedChartCaption"></p>
+              </section>
+              <div class="speed-details" id="speedDetails" hidden>
+                <h3>Подробности результата</h3>
+                <div class="speed-detail-grid">
+                  <div class="speed-detail"><span>Задержка, минимум–максимум</span><strong id="speedLatencyRange">—</strong></div>
+                  <div class="speed-detail"><span>Загрузка, минимум–максимум</span><strong id="speedDownloadRange">—</strong></div>
+                  <div class="speed-detail"><span>Разброс загрузки</span><strong id="speedDownloadSpread">—</strong></div>
+                  <div class="speed-detail"><span>Отдача, минимум–максимум</span><strong id="speedUploadRange">—</strong></div>
+                  <div class="speed-detail"><span>Разброс отдачи</span><strong id="speedUploadSpread">—</strong></div>
+                  <div class="speed-detail"><span>Передано данных</span><strong id="speedTraffic">—</strong></div>
+                  <div class="speed-detail"><span>Длительность теста</span><strong id="speedDuration">—</strong></div>
+                </div>
+                <div class="speed-components-wrap">
+                  <h4>Что было включено в Бунте</h4>
+                  <ul class="speed-components" id="speedComponentsList"></ul>
+                  <p class="note">Снимок состояния на момент запуска проверки. Внешние VPN и приложения, не управляемые Бунтом, программа определить не может.</p>
+                </div>
+              </div>
+              <details class="speed-method">
+                <summary>Как считаются результаты и что влияет на точность</summary>
+                <p class="note">Задержка — медиана 7 HTTP-проб с паузой между запросами; загрузка и отдача — медиана 5 проб каждого направления, распределённых по времени. Нажмите на карточку результата, чтобы открыть график отдельных проб; итоговым значением остаётся медиана. Тест обычно занимает не менее 8 секунд. Для быстрых каналов объём передачи увеличивается после первой пробы; суммарный максимум — около 13,5 МиБ полезных данных. Цветовая оценка — ориентир: задержка до 20/50/100 мс — отлично/хорошо/средне; загрузка от 100/25/5 Мбит/с и отдача от 20/5/1 Мбит/с — отлично/хорошо/средне; меньшие скорости или большая задержка отмечаются как низкие. Сходимость показывает больший разброс загрузки и отдачи: (максимум − минимум) / медиана; до 10% — высокая, до 25% — средняя, выше — низкая. Это оценка повторяемости, а не лабораторная гарантия точности. На результат влияют Wi‑Fi, VPN, расстояние до узла Cloudflare, загрузка канала и фоновые приложения. Для сравнения повторите тест в одинаковых условиях; по возможности используйте кабель и остановите другие загрузки.</p>
+              </details>
+              <p class="note speed-note" id="speedDisclosure">Запросы идут к Cloudflare через текущий системный маршрут, включая включённые VPN и прокси.</p>
             </div>
           </section>
 
