@@ -6,6 +6,7 @@
 
 mod integrity;
 mod modules;
+mod process_tree;
 mod settings;
 mod fptn;
 mod geo;

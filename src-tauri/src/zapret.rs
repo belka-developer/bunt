@@ -27,8 +27,7 @@ impl Zapret {
     /// Останавливает запущенный запрет. Вызывается и при выходе из приложения.
     pub fn stop(&self) {
         if let Some(mut child) = self.0.lock().unwrap().take() {
-            let _ = child.kill();
-            let _ = child.wait();
+            crate::process_tree::terminate(&mut child);
         }
         // winws, оставшийся от прошлого запуска Бунта (например, при обновлении)
         for pid in our_pids() {

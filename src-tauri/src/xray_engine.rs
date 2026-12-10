@@ -945,8 +945,7 @@ fn running() -> bool {
 
 fn stop_process() {
     if let Some(mut c) = CHILD.lock().unwrap().take() {
-        let _ = c.kill();
-        let _ = c.wait();
+        crate::process_tree::terminate(&mut c);
     }
     for pid in our_pids() {
         crate::zapret::kill_pid(pid);
