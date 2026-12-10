@@ -43,8 +43,16 @@ jobs:
           VER=$(node -p "require('./src-tauri/tauri.conf.json').version")
           SHORT=$(git rev-parse --short HEAD)
           NAME="Bunt-portable-$VER-$SHORT"
+          # Корневой Cargo.toml — workspace, поэтому exe лежит в ./target
+          if [ -f target/release/bunt.exe ]; then
+            EXE=target/release/bunt.exe
+          elif [ -f src-tauri/target/release/bunt.exe ]; then
+            EXE=src-tauri/target/release/bunt.exe
+          else
+            echo "bunt.exe не найден"; find . -name 'bunt.exe' -not -path './node_modules/*'; exit 1
+          fi
           mkdir "$NAME"
-          cp src-tauri/target/release/bunt.exe "$NAME/Bunt.exe"
+          cp "$EXE" "$NAME/Bunt.exe"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
       - name: Выложить в Artifacts
