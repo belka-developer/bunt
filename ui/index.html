@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Бунт</title>
 <link rel="stylesheet" href="fonts.css">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=ui-redesign-7">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -22,6 +22,7 @@
     <symbol id="i-stop" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><rect x="9" y="9" width="6" height="6" rx="1"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></symbol>
     <symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6"/></symbol>
+    <symbol id="i-modules" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></symbol>
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
     <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
@@ -35,6 +36,11 @@
     <symbol id="i-tunnel" viewBox="0 0 24 24"><path d="M4 19v-6a8 8 0 0 1 16 0v6M9 19v-6a3 3 0 0 1 6 0v6"/></symbol>
     <symbol id="i-min" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
     <symbol id="i-max" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></symbol>
+    <symbol id="i-vless-nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><circle cx="4.5" cy="5.5" r="1.8"/><circle cx="19.5" cy="5.5" r="1.8"/><circle cx="12" cy="19.5" r="1.8"/><path d="M5.35 7.1L11.15 17.9"/><path d="M18.65 7.1L12.85 17.9"/></symbol>
+    <symbol id="i-proxy-nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><circle cx="4" cy="12" r="1.8"/><circle cx="20" cy="12" r="1.8"/><rect x="9" y="7.5" width="6" height="9" rx="2"/><path d="M5.8 12H9M15 12H18.2"/><g fill="currentColor" stroke="none"><circle cx="12" cy="12" r="1.25"/></g></symbol>
+    <symbol id="i-wireguard-nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><circle cx="4" cy="5" r="1.8"/><circle cx="20" cy="5" r="1.8"/><path d="M4.53 6.72L8 18L12 9.5L16 18L19.47 6.72"/><g fill="currentColor" stroke="none"><circle cx="12" cy="9.5" r="1.5"/></g></symbol>
+    <symbol id="i-fptn-nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><circle cx="4" cy="17" r="1.8"/><circle cx="20" cy="17" r="1.8"/><rect x="10.5" y="12.5" width="3" height="8" rx="1.2"/><path d="M5.2 15.6C7 6 17 6 18.8 15.6"/><g fill="currentColor" stroke="none"><circle cx="12" cy="8.4" r="1.25"/></g></symbol>
+    <symbol id="i-telegram-nav" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M20.5 3.5L3.5 10.2Q2.8 10.6 3.6 11L9.8 13.4L12.6 19.8Q13 20.6 13.4 19.9L20.5 3.5Z"/><path d="M9.8 13.4L20.5 3.5"/></symbol>
   </defs>
 </svg>
 
@@ -53,27 +59,34 @@
   <div class="desk with-tray" id="desk">
     <div class="window" id="win">
       <div class="titlebar">
-        <span class="ttl"><svg class="ic"><use href="#i-mark"/></svg>Бунт v<span data-appver>0.1.0</span></span>
-        <span class="wctl" aria-hidden="true"><svg class="ic"><use href="#i-min"/></svg><svg class="ic"><use href="#i-max"/></svg><svg class="ic"><use href="#i-x"/></svg></span>
+        <span class="ttl"><svg class="ic"><use href="#i-mark"/></svg><span>Бунт</span><span class="ver">v<span data-appver>0.9.0</span></span></span>
+        <span class="wctl">
+          <button class="wc" data-act="windowMinimize" aria-label="Свернуть">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path class="ln" d="M6 12h12"/></svg>
+          </button>
+          <button class="wc close" data-act="windowClose" aria-label="Закрыть">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><g class="x"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></g></svg>
+          </button>
+        </span>
       </div>
       <div class="shell">
         <aside class="side">
-          <nav aria-label="Разделы">
-            <button class="nav" data-go="home"><svg class="ic"><use href="#i-home"/></svg>Главная</button>
-            <button class="nav" data-go="discord"><svg class="ic"><use href="#i-chat"/></svg>Zapret (Discord)</button>
-            <button class="nav" data-go="telegram"><svg class="ic"><use href="#i-plane"/></svg>Zapret (Telegram)</button>
-            <button class="nav" data-go="vless"><svg class="ic"><use href="#i-net"/></svg>VLESS<span class="beta">beta</span></button>
-            <button class="nav" data-go="proxy"><svg class="ic"><use href="#i-wifi"/></svg>Proxy<span class="beta">beta</span></button>
-            <button class="nav" data-go="wg"><svg class="ic"><use href="#i-vpn"/></svg>WireGuard<span class="beta">beta</span></button>
-            <button class="nav" data-go="dns"><svg class="ic"><use href="#i-globe"/></svg>DNS</button>
-            <button class="nav" data-go="fptn"><svg class="ic"><use href="#i-tunnel"/></svg>FPTN<span class="beta">beta</span></button>
-            <button class="nav" data-go="security"><svg class="ic"><use href="#i-shield"/></svg>Безопасность</button>
-            <button class="nav" data-go="updates"><svg class="ic"><use href="#i-download"/></svg>Обновления<span class="nav-dot" id="navDot" hidden></span></button>
-            <button class="nav" data-go="settings"><svg class="ic"><use href="#i-sliders"/></svg>Настройки</button>
+          <nav class="primary-nav" aria-label="Основные разделы">
+            <button type="button" class="nav" data-go="home"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><g class="home-mark"><path d="M7.6 4.9Q9 3.5 10.66 4.61L19 10.2Q20.5 11.2 20.5 13V18Q20.5 20.5 18 20.5H6Q3.5 20.5 3.5 18V11Q3.5 9 4.9 7.6Z"/><path d="M7 20.5V14.5Q7 13.5 8 13.5H10Q11 13.5 11 14.5V20.5"/><rect x="14" y="13.5" width="3.5" height="3.5" rx="0.9"/></g></svg><span>Главная</span></button>
+            <button type="button" class="nav" id="mbtn" data-go="modules"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><g transform="translate(7 7)"><animateTransform attributeName="transform" type="translate" from="7 7" to="6.2 6.2" dur=".3s" begin="mbtn.mouseenter" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".2 .8 .3 1"/><animateTransform attributeName="transform" type="translate" from="6.2 6.2" to="7 7" dur=".3s" begin="mbtn.mouseleave" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".2 .8 .3 1"/><animateTransform attributeName="transform" type="translate" values="6.2 6.2;18.96 6.20;17.8 6.2" keyTimes="0;.65;1" dur=".5s" begin="mbtn.click" fill="remove" calcMode="spline" keySplines=".3 0 .5 1;.4 0 .6 1"/><rect x="-3.5" y="-3.5" width="7" height="7" rx="1.5"><animateTransform attributeName="transform" type="scale" values="1;.78;1" keyTimes="0;.45;1" dur=".5s" begin="mbtn.click" fill="remove" additive="sum"/></rect></g><g transform="translate(17 7)"><animateTransform attributeName="transform" type="translate" from="17 7" to="17.8 6.2" dur=".3s" begin="mbtn.mouseenter" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".2 .8 .3 1"/><animateTransform attributeName="transform" type="translate" from="17.8 6.2" to="17 7" dur=".3s" begin="mbtn.mouseleave" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".2 .8 .3 1"/><animateTransform attributeName="transform" type="translate" values="17.8 6.2;17.80 18.96;17.8 17.8" keyTimes="0;.65;1" dur=".5s" begin="mbtn.click" fill="remove" calcMode="spline" keySplines=".3 0 .5 1;.4 0 .6 1"/><rect x="-3.5" y="-3.5" width="7" height="7" rx="1.5"><animateTransform attributeName="transform" type="scale" values="1;.78;1" keyTimes="0;.45;1" dur=".5s" begin="mbtn.click" fill="remove" additive="sum"/></rect></g><g transform="translate(7 17)"><animateTransform attributeName="transform" type="translate" from="7 17" to="6.2 17.8" dur=".3s" begin="mbtn.mouseenter" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".2 .8 .3 1"/><animateTransform attributeName="transform" type="translate" from="6.2 17.8" to="7 17" dur=".3s" begin="mbtn.mouseleave" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".2 .8 .3 1"/><animateTransform attributeName="transform" type="translate" values="6.2 17.8;6.20 5.04;6.2 6.2" keyTimes="0;.65;1" dur=".5s" begin="mbtn.click" fill="remove" calcMode="spline" keySplines=".3 0 .5 1;.4 0 .6 1"/><rect x="-3.5" y="-3.5" width="7" height="7" rx="1.5"><animateTransform attributeName="transform" type="scale" values="1;.78;1" keyTimes="0;.45;1" dur=".5s" begin="mbtn.click" fill="remove" additive="sum"/></rect></g><g transform="translate(17 17)"><animateTransform attributeName="transform" type="translate" from="17 17" to="17.8 17.8" dur=".3s" begin="mbtn.mouseenter" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".2 .8 .3 1"/><animateTransform attributeName="transform" type="translate" from="17.8 17.8" to="17 17" dur=".3s" begin="mbtn.mouseleave" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".2 .8 .3 1"/><animateTransform attributeName="transform" type="translate" values="17.8 17.8;5.04 17.80;6.2 17.8" keyTimes="0;.65;1" dur=".5s" begin="mbtn.click" fill="remove" calcMode="spline" keySplines=".3 0 .5 1;.4 0 .6 1"/><rect x="-3.5" y="-3.5" width="7" height="7" rx="1.5"><animateTransform attributeName="transform" type="scale" values="1;.78;1" keyTimes="0;.45;1" dur=".5s" begin="mbtn.click" fill="remove" additive="sum"/></rect></g></svg><span>Модули</span></button>
           </nav>
+          <div class="side-footer-group">
+          <div class="side-bottom">
+            <button type="button" class="nav journal-nav" id="jbtn" data-go="journal"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M8.5 3H12.6Q13.3 3 13.8 3.5L18 7.7Q18.5 8.2 18.5 8.9V18Q18.5 21 15.5 21H8.5Q5.5 21 5.5 18V6Q5.5 3 8.5 3Z"/><path d="M13 3.2V6.5Q13 8 14.5 8H18.3"/><path d="M9 12.6H15" stroke-dasharray="6" stroke-dashoffset="0"><animate attributeName="stroke-dashoffset" values="6;6;0;0" keyTimes="0;.12;.4;1" dur="1.15s" begin="jbtn.click" fill="remove"/></path><path d="M9 16.6H13.5" stroke-dasharray="6" stroke-dashoffset="0"><animate attributeName="stroke-dashoffset" values="6;6;0;0" keyTimes="0;.52;.85;1" dur="1.15s" begin="jbtn.click" fill="remove"/></path><g opacity="0" transform="translate(18.5 23)"><animate attributeName="opacity" from="0" to="1" dur=".4s" begin="jbtn.mouseenter" fill="freeze"/><animate attributeName="opacity" from="1" to="0" dur=".4s" begin="jbtn.mouseleave" fill="freeze"/><animateTransform attributeName="transform" type="translate" from="18.5 23" to="15.5 20" dur=".5s" begin="jbtn.mouseenter" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".2 .8 .3 1"/><animateTransform attributeName="transform" type="translate" from="15.5 20" to="18.5 23" dur=".5s" begin="jbtn.mouseleave" fill="freeze" calcMode="spline" keyTimes="0;1" keySplines=".2 .8 .3 1"/><animateTransform attributeName="transform" type="translate" values="15.5 20;9 12.9;11 12.2;12.8 13;15 12.6;9 16.9;11 16.2;13.5 16.6;15.5 20" keyTimes="0;.12;.2;.28;.4;.52;.64;.85;1" dur="1.15s" begin="jbtn.click" fill="remove"/><g transform="scale(.85)" style="fill:var(--panel,#0f1923)"><path d="M0 0L.9-3.1Q1-3.4 1.2-3.6L7.2-9.6Q8-10.4 8.8-9.6L9.6-8.8Q10.4-8 9.6-7.2L3.6-1.2Q3.4-1 3.1-.9Z"/><path d="M1-3.3L3.3-1"/></g></g></svg><span>Журнал</span></button>
+            <div class="side-icon-nav" aria-label="Инструменты">
+              <button type="button" class="nav nav-icon" data-go="security" aria-label="Безопасность" title="Безопасность"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><g class="shield-mark"><path d="M10.6 3.3Q12 2.7 13.4 3.3L18.5 5.3Q20 5.9 20 7.5V11.5C20 16.5 16.8 19.8 13.2 21.2Q12 21.7 10.8 21.2C7.2 19.8 4 16.5 4 11.5V7.5Q4 5.9 5.5 5.3Z"/><g transform="translate(13.5 9.5)"><path class="shield-spark s1" fill="currentColor" stroke="none" d="M0-3Q.45-.45 3 0Q.45.45 0 3Q-.45.45-3 0Q-.45-.45 0-3Z"/></g><g transform="translate(9 14)"><path class="shield-spark s2" fill="currentColor" stroke="none" d="M0-2Q.3-.3 2 0Q.3.3 0 2Q-.3.3-2 0Q-.3-.3 0-2Z"/></g><g transform="translate(13.5 16)"><path class="shield-spark s3" fill="currentColor" stroke="none" d="M0-1.7Q.25-.25 1.7 0Q.25.25 0 1.7Q-.25.25-1.7 0Q-.25-.25 0-1.7Z"/></g></g></svg></button>
+              <button type="button" class="nav nav-icon" data-go="settings" aria-label="Настройки" title="Настройки"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><g class="settings-gear"><path d="M8.41 5.59Q9.11 5.19 9.36 4.06L9.42 3.81Q9.68 2.69 10.88 2.69L13.12 2.69Q14.32 2.69 14.58 3.81L14.64 4.06Q14.89 5.19 15.59 5.59L15.75 5.68Q16.45 6.09 17.56 5.75L17.8 5.67Q18.91 5.33 19.51 6.37L20.63 8.31Q21.23 9.35 20.38 10.14L20.19 10.31Q19.34 11.1 19.34 11.91L19.34 12.09Q19.34 12.9 20.19 13.69L20.38 13.86Q21.23 14.65 20.63 15.69L19.51 17.63Q18.91 18.67 17.8 18.33L17.56 18.25Q16.45 17.91 15.75 18.32L15.59 18.41Q14.89 18.81 14.64 19.94L14.58 20.19Q14.32 21.31 13.12 21.31L10.88 21.31Q9.68 21.31 9.42 20.19L9.36 19.94Q9.11 18.81 8.41 18.41L8.25 18.32Q7.55 17.91 6.44 18.25L6.2 18.33Q5.09 18.67 4.49 17.63L3.37 15.69Q2.77 14.65 3.62 13.86L3.81 13.69Q4.66 12.9 4.66 12.09L4.66 11.91Q4.66 11.1 3.81 10.31L3.62 10.14Q2.77 9.35 3.37 8.31L4.49 6.37Q5.09 5.33 6.2 5.67L6.44 5.75Q7.55 6.09 8.25 5.68Z"/><circle cx="12" cy="12" r="3"/></g></svg></button>
+            </div>
+          </div>
           <div class="side-foot">
             <div class="pill" id="sidePill"></div>
             <div class="ver">Версия: <span data-appver>0.1.0</span></div>
+          </div>
           </div>
         </aside>
 
@@ -111,6 +124,34 @@
             <div id="homeNotes"></div>
           </section>
 
+          <!-- Каталог сетевых модулей -->
+          <section data-page="modules" hidden>
+            <div class="page-head">
+              <div>
+                <h1>Модули</h1>
+                <p class="sub">Все инструменты для настройки сети — в одном месте. Выберите модуль, чтобы открыть его настройки.</p>
+              </div>
+              <div class="btnrow">
+                <button class="btn sm" data-go="speed">Проверка скорости</button>
+                <button class="btn sm" data-go="updates"><svg class="ic"><use href="#i-refresh"/></svg>Обновления</button>
+              </div>
+            </div>
+            <div class="cards" id="moduleCards"></div>
+          </section>
+
+          <section data-page="journal" hidden>
+            <div class="page-head">
+              <div>
+                <h1>Журнал</h1>
+                <p class="sub">Последние события и изменения состояния модулей.</p>
+              </div>
+            </div>
+            <div class="panel journal-panel">
+              <div class="panel-head"><h3>События</h3><span class="note">Последние 80 записей</span></div>
+              <ul id="log" class="event-log" aria-live="polite"></ul>
+            </div>
+          </section>
+
           <!-- Discord и YouTube -->
           <section data-page="discord" hidden>
             <div class="page-head">
@@ -118,7 +159,22 @@
                 <h1>Zapret для Discord и YouTube</h1>
                 <p class="sub">Один раздел вместо bat-файлов и service.bat. Стратегии и обновления берутся из репозитория Flowseal.</p>
               </div>
-              <div class="head-sw"><span class="state" data-state="discord"></span><button class="sw" role="switch" data-svc="discord" aria-label="Zapret для Discord и YouTube"></button></div>
+              <div class="head-sw with-core-selector">
+                <div class="core-version-picker">
+                  <label for="zapretCoreVersion">Версия ядра</label>
+                  <div class="core-version-dropdown" id="zapretCorePicker">
+                    <button class="core-version-select" id="zapretCoreVersion" type="button" aria-label="Версия ядра Zapret" aria-haspopup="listbox" aria-expanded="false" aria-controls="zapretCoreVersionMenu" title="Макет: выбор не меняет установленное ядро">
+                      <span id="zapretCoreVersionValue">v1.8.5 · текущая</span><span class="core-version-chevron" aria-hidden="true"></span>
+                    </button>
+                    <div class="core-version-menu" id="zapretCoreVersionMenu" role="listbox" aria-label="Доступные версии ядра" hidden>
+                      <button class="core-version-option" type="button" role="option" aria-selected="true"><span class="core-version-option-label">v1.8.5 · текущая</span></button>
+                      <button class="core-version-option" type="button" role="option" aria-selected="false"><span class="core-version-option-label">v1.8.4</span></button>
+                      <button class="core-version-option" type="button" role="option" aria-selected="false"><span class="core-version-option-label">v1.8.3</span></button>
+                    </div>
+                  </div>
+                </div>
+                <span class="state" data-state="discord"></span><button class="sw" role="switch" data-svc="discord" aria-label="Zapret для Discord и YouTube"></button>
+              </div>
             </div>
             <div class="panel install" id="inst-discord" hidden>
               <span class="badge b-discord" id="instBadge-discord"></span>
@@ -680,6 +736,56 @@
             </div>
           </section>
 
+          <section data-page="speed" hidden>
+            <div class="page-head">
+              <div>
+                <h1>Проверка скорости</h1>
+                <p class="sub">Измерьте задержку, загрузку и отдачу через текущий интернет-маршрут.</p>
+              </div>
+            </div>
+            <div class="panel speed-check">
+              <div class="speed-start-wrap">
+                <button class="speed-start" id="speedStart" type="button" data-act="speedTest" aria-describedby="speedDisclosure" aria-busy="false"><span id="speedStartLabel">Старт</span></button>
+                <div class="speed-activity" id="speedActivity" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                <p class="note" id="speedStatus" role="status" aria-live="polite">Нажмите «Старт», чтобы начать проверку.</p>
+              </div>
+              <div class="speed-metrics" aria-label="Результаты проверки скорости">
+                <button class="speed-metric speed-metric-click" id="speedLatencyCard" type="button" data-act="speedChart" data-arg="latency" aria-controls="speedChart" aria-expanded="false" disabled><span>Задержка</span><strong id="speedLatency">—</strong><small class="speed-quality" id="speedLatencyQuality">—</small><small>мс · медиана 7 проб</small></button>
+                <button class="speed-metric speed-metric-click" id="speedDownloadCard" type="button" data-act="speedChart" data-arg="download" aria-controls="speedChart" aria-expanded="false" disabled><span>Загрузка</span><strong id="speedDownload">—</strong><small class="speed-quality" id="speedDownloadQuality">—</small><small>Мбит/с · медиана 5 проб</small></button>
+                <button class="speed-metric speed-metric-click" id="speedUploadCard" type="button" data-act="speedChart" data-arg="upload" aria-controls="speedChart" aria-expanded="false" disabled><span>Отдача</span><strong id="speedUpload">—</strong><small class="speed-quality" id="speedUploadQuality">—</small><small>Мбит/с · медиана 5 проб</small></button>
+                <div class="speed-metric"><span>Сходимость</span><strong id="speedStability">—</strong><small id="speedStabilityMeta">Разброс повторных проб</small></div>
+              </div>
+              <p class="note speed-chart-hint" id="speedChartHint" hidden>Нажмите на задержку, загрузку или отдачу, чтобы открыть график отдельных проб.</p>
+              <section class="speed-chart" id="speedChart" aria-live="polite" hidden>
+                <div class="speed-chart-head"><h3 id="speedChartTitle">График замеров</h3><button class="btn sm" type="button" data-act="speedChartClose">Закрыть график</button></div>
+                <div class="speed-chart-canvas" id="speedChartCanvas"></div>
+                <p class="note" id="speedChartCaption"></p>
+              </section>
+              <div class="speed-details" id="speedDetails" hidden>
+                <h3>Подробности результата</h3>
+                <div class="speed-detail-grid">
+                  <div class="speed-detail"><span>Задержка, минимум–максимум</span><strong id="speedLatencyRange">—</strong></div>
+                  <div class="speed-detail"><span>Загрузка, минимум–максимум</span><strong id="speedDownloadRange">—</strong></div>
+                  <div class="speed-detail"><span>Разброс загрузки</span><strong id="speedDownloadSpread">—</strong></div>
+                  <div class="speed-detail"><span>Отдача, минимум–максимум</span><strong id="speedUploadRange">—</strong></div>
+                  <div class="speed-detail"><span>Разброс отдачи</span><strong id="speedUploadSpread">—</strong></div>
+                  <div class="speed-detail"><span>Передано данных</span><strong id="speedTraffic">—</strong></div>
+                  <div class="speed-detail"><span>Длительность теста</span><strong id="speedDuration">—</strong></div>
+                </div>
+                <div class="speed-components-wrap">
+                  <h4>Что было включено в Бунте</h4>
+                  <ul class="speed-components" id="speedComponentsList"></ul>
+                  <p class="note">Снимок состояния на момент запуска проверки. Внешние VPN и приложения, не управляемые Бунтом, программа определить не может.</p>
+                </div>
+              </div>
+              <details class="speed-method">
+                <summary>Как считаются результаты и что влияет на точность</summary>
+                <p class="note">Задержка — медиана 7 HTTP-проб с паузой между запросами; загрузка и отдача — медиана 5 проб каждого направления, распределённых по времени. Нажмите на карточку результата, чтобы открыть график отдельных проб; итоговым значением остаётся медиана. Тест обычно занимает не менее 8 секунд. Для быстрых каналов объём передачи увеличивается после первой пробы; суммарный максимум — около 13,5 МиБ полезных данных. Цветовая оценка — ориентир: задержка до 20/50/100 мс — отлично/хорошо/средне; загрузка от 100/25/5 Мбит/с и отдача от 20/5/1 Мбит/с — отлично/хорошо/средне; меньшие скорости или большая задержка отмечаются как низкие. Сходимость показывает больший разброс загрузки и отдачи: (максимум − минимум) / медиана; до 10% — высокая, до 25% — средняя, выше — низкая. Это оценка повторяемости, а не лабораторная гарантия точности. На результат влияют Wi‑Fi, VPN, расстояние до узла Cloudflare, загрузка канала и фоновые приложения. Для сравнения повторите тест в одинаковых условиях; по возможности используйте кабель и остановите другие загрузки.</p>
+              </details>
+              <p class="note speed-note" id="speedDisclosure">Запросы идут к Cloudflare через текущий системный маршрут, включая включённые VPN и прокси.</p>
+            </div>
+          </section>
+
           <section data-page="security" hidden>
             <div class="page-head">
               <div>
@@ -737,6 +843,8 @@
                   <div class="row"><span class="lbl">Сворачивать в трей</span><button class="sw" role="switch" data-sw="settings.tray" aria-label="Сворачивать в трей"></button></div>
                   <div class="row"><span class="lbl">Показывать уведомления</span><button class="sw" role="switch" data-sw="settings.notify" aria-label="Показывать уведомления"></button></div>
                   <div class="row"><span class="lbl">Проверять обновления автоматически</span><button class="sw" role="switch" data-sw="settings.autoupdate" aria-label="Проверять обновления автоматически"></button></div>
+                  <div class="row"><div class="lbl">Анимации интерфейса<small>Анимации значков меню.</small></div><button class="sw" role="switch" data-sw="settings.animations" aria-label="Анимации интерфейса"></button></div>
+                  <div class="row"><div class="lbl">Стиль заголовка окна<small>Классический использует заголовок Windows, кастомный — кнопки Бунта.</small></div><select class="field" id="titlebarStyle" data-bind="settings.titlebar_style" style="width:170px" aria-label="Стиль заголовка окна"><option value="classic">Классический</option><option value="custom">Кастомный</option></select></div>
                   <div class="row"><span class="lbl">Тема интерфейса</span>
                     <select class="field" id="themeSelect" style="width:170px" aria-label="Тема интерфейса"><option value="dark">Тёмная</option><option value="light">Светлая</option></select></div>
                   <div class="row"><span class="lbl">Язык интерфейса</span>

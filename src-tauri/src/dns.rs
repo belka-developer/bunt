@@ -310,6 +310,12 @@ pub(crate) fn parse_results(text: &str) -> (usize, Vec<String>) {
     (ok, errs)
 }
 
+fn parse_doh_errors(text: &str) -> Vec<String> {
+    text.lines()
+        .filter_map(|line| line.trim().strip_prefix("doherr|").map(|rest| rest.replace('|', ": ")))
+        .collect()
+}
+
 fn require_free() -> Result<(), String> {
     crate::fptn::require_admin()?;
     if crate::fptn::is_running() || crate::wg::is_running() || (crate::vless::is_running() || crate::proxy::is_running()) {
@@ -349,6 +355,7 @@ fn apply_blocking(req: ApplyReq) -> Result<Done, String> {
         let p = preset(&req.preset).ok_or("Неизвестный набор DNS.")?;
         (preset_addrs(p, req.ipv6), p.name.to_string(), p.doh, p.v4.iter().map(|s| s.to_string()).collect())
     };
+    let doh_on = req.doh && build >= 22000 && doh_url.is_some();
 
     let mut st = load();
     if st.snapshot.is_none() {
@@ -356,7 +363,7 @@ fn apply_blocking(req: ApplyReq) -> Result<Done, String> {
     }
     st.config.last = req.preset.clone();
     st.config.ipv6 = req.ipv6;
-    st.config.doh = req.doh;
+    st.config.doh = doh_on;
     if req.preset == "custom" {
         let mut c = [String::new(), String::new()];
         for (i, s) in req.custom.iter().take(2).enumerate() {
@@ -374,19 +381,32 @@ fn apply_blocking(req: ApplyReq) -> Result<Done, String> {
             a.index, a.index, a.index
         ));
     }
-    let doh_on = req.doh && build >= 22000 && doh_url.is_some();
-    if doh_on {
+    if build >= 22000 && doh_url.is_some() {
         let url = ps_quote(doh_url.unwrap_or(""));
         for ip in &doh_ips {
-            script.push_str(&format!(
-                "try {{ if (Get-Command Add-DnsClientDohServerAddress -ErrorAction SilentlyContinue) {{ if (-not (Get-DnsClientDohServerAddress -ServerAddress '{ip}' -ErrorAction SilentlyContinue)) {{ Add-DnsClientDohServerAddress -ServerAddress '{ip}' -DohTemplate '{url}' -AllowFallbackToUdp $true -AutoUpgrade $true | Out-Null }} }} }} catch {{ }}\n"
-            ));
+            if doh_on {
+                script.push_str(&format!(
+                    "try {{ if (-not (Get-Command Add-DnsClientDohServerAddress -ErrorAction SilentlyContinue) -or -not (Get-Command Set-DnsClientDohServerAddress -ErrorAction SilentlyContinue)) {{ throw 'Windows DoH cmdlets are unavailable' }}; $existing = @(Get-DnsClientDohServerAddress -ServerAddress '{ip}' -ErrorAction SilentlyContinue); if ($existing.Count -gt 0) {{ Set-DnsClientDohServerAddress -ServerAddress '{ip}' -DohTemplate '{url}' -AllowFallbackToUdp $true -AutoUpgrade $true -ErrorAction Stop | Out-Null }} else {{ Add-DnsClientDohServerAddress -ServerAddress '{ip}' -DohTemplate '{url}' -AllowFallbackToUdp $true -AutoUpgrade $true -ErrorAction Stop | Out-Null }}; 'dohok|{ip}' }} catch {{ 'doherr|{ip}|' + ($_.Exception.Message -replace '[\\r\\n|]+',' ') }}\n"
+                ));
+            } else {
+                script.push_str(&format!(
+                    "try {{ if (Get-Command Set-DnsClientDohServerAddress -ErrorAction SilentlyContinue) {{ $existing = @(Get-DnsClientDohServerAddress -ServerAddress '{ip}' -ErrorAction SilentlyContinue); if ($existing.Count -gt 0) {{ Set-DnsClientDohServerAddress -ServerAddress '{ip}' -AutoUpgrade $false -ErrorAction Stop | Out-Null }} }}; 'dohok|{ip}' }} catch {{ 'doherr|{ip}|' + ($_.Exception.Message -replace '[\\r\\n|]+',' ') }}\n"
+                ));
+            }
         }
     }
     let out = crate::fptn::ps(&script).unwrap_or_default();
     let (ok, errs) = parse_results(&out);
+    let doh_errs = parse_doh_errors(&out);
+    if !doh_errs.is_empty() {
+        if doh_on {
+            st.config.doh = false;
+            save(&st)?;
+        }
+        return Err(format!("Не удалось {} DoH: {}", if doh_on { "включить" } else { "выключить" }, doh_errs.join("; ")));
+    }
     let msg = finish(ok, errs, format!("DNS: {label}. Применено к адаптерам: {ok}."))?;
-    Ok(Done { info: info(true), message: if doh_on { format!("{msg} Шифрование DoH включено.") } else { msg } })
+    Ok(Done { info: info(true), message: if doh_on { format!("{msg} Шифрование DoH включено.") } else if build >= 22000 && doh_url.is_some() { format!("{msg} Шифрование DoH выключено.") } else { msg } })
 }
 
 fn reset_blocking(mode: &str) -> Result<Done, String> {
@@ -621,6 +641,14 @@ mod tests {
         let (ok, errs) = parse_results("ok|5\r\nerr|9|Нет доступа\nok|7\n");
         assert_eq!(ok, 2);
         assert_eq!(errs, vec!["9: Нет доступа"]);
+    }
+
+    #[test]
+    fn doh_errors_parsing() {
+        assert_eq!(
+            parse_doh_errors("dohok|1.1.1.1\ndoherr|8.8.8.8|Нет доступа\n"),
+            vec!["8.8.8.8: Нет доступа"]
+        );
     }
 
     #[test]

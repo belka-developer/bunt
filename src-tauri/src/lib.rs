@@ -11,6 +11,7 @@ mod fptn;
 mod geo;
 mod wg;
 mod dns;
+mod speedtest;
 mod proxy;
 mod vless;
 mod vcredist;
@@ -24,7 +25,7 @@ use std::sync::Mutex;
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Emitter, Manager,
+    AppHandle, Emitter, Manager, WebviewWindow,
 };
 use tauri_plugin_updater::UpdaterExt;
 
@@ -199,6 +200,39 @@ fn tray_set_discord(state: tauri::State<'_, TrayItems>, on: bool) {
     }
 }
 
+#[tauri::command]
+fn window_minimize(window: WebviewWindow) -> Result<(), String> {
+    window.minimize().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn window_close(window: WebviewWindow) -> Result<(), String> {
+    window.close().map_err(|e| e.to_string())
+}
+
+#[cfg(windows)]
+fn round_corners(window: &WebviewWindow) {
+    #[link(name = "dwmapi")]
+    extern "system" {
+        fn DwmSetWindowAttribute(hwnd: isize, attr: u32, value: &u32, size: u32) -> i32;
+    }
+    if let Ok(hwnd) = window.hwnd() {
+        let round: u32 = 2; // DWMWCP_ROUND
+        // 33 = DWMWA_WINDOW_CORNER_PREFERENCE
+        unsafe { DwmSetWindowAttribute(hwnd.0 as isize, 33, &round, 4) };
+    }
+}
+
+#[tauri::command]
+fn window_set_decorations(window: WebviewWindow, decorations: bool) -> Result<(), String> {
+    window.set_decorations(decorations).map_err(|e| e.to_string())?;
+    window.set_shadow(decorations).map_err(|e| e.to_string())?;
+    #[cfg(windows)]
+    round_corners(&window);
+    let size = window.inner_size().map_err(|e| e.to_string())?;
+    window.set_size(size).map_err(|e| e.to_string())
+}
+
 pub fn run() {
     // Служебный запуск из установщика: пересоздать задачу автозапуска и выйти
     if settings::restore_task_from_args() {
@@ -235,6 +269,9 @@ pub fn run() {
             settings::is_admin,
             settings::relaunch_as_admin,
             tray_set_discord,
+            window_minimize,
+            window_close,
+            window_set_decorations,
             zapret::zapret_strategies,
             zapret::zapret_start,
             zapret::zapret_stop,
@@ -311,6 +348,7 @@ pub fn run() {
             dns::dns_apply,
             dns::dns_reset,
             dns::dns_ping,
+            speedtest::speed_test,
             vless::vless_status,
             vless::vless_connect,
             vless::vless_disconnect,
