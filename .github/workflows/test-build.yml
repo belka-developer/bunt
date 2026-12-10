@@ -1,0 +1,55 @@
+name: Тестовая сборка (portable)
+
+# Ручной запуск: собирает Bunt.exe без установщика и кладёт в Artifacts.
+# В релизы ничего не попадает, Discord и автообновление не затрагиваются.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Ветка или коммит для сборки'
+        required: true
+        default: 'dev'
+
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+
+      - name: Установить зависимости
+        run: npm install
+
+      - name: Собрать без установщика
+        shell: bash
+        run: npx tauri build --no-bundle --config '{"bundle":{"createUpdaterArtifacts":false}}'
+
+      - name: Подготовить папку
+        id: pack
+        shell: bash
+        run: |
+          VER=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          SHORT=$(git rev-parse --short HEAD)
+          NAME="Bunt-portable-$VER-$SHORT"
+          mkdir "$NAME"
+          cp src-tauri/target/release/bunt.exe "$NAME/Bunt.exe"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+
+      - name: Выложить в Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.pack.outputs.name }}
+          path: ${{ steps.pack.outputs.name }}
+          retention-days: 14
