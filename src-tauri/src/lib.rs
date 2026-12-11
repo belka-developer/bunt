@@ -18,13 +18,14 @@ mod vless;
 mod vcredist;
 mod telegram;
 mod telegram_share;
+mod tray_menu;
+mod window_shape;
 mod zapret;
 mod zapret_tools;
 
 use serde::Serialize;
 use std::sync::Mutex;
 use tauri::{
-    menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Emitter, Manager, WebviewWindow,
 };
@@ -121,68 +122,29 @@ fn show_main(app: &AppHandle) {
     }
 }
 
-/// Пункт меню трея с состоянием запрета Discord (текст меняется из интерфейса).
-struct TrayItems {
-    discord: Mutex<Option<MenuItem<tauri::Wry>>>,
-}
-
 /// Открывает Бунт на нужной вкладке.
 fn go_page(app: &AppHandle, page: &str) {
     show_main(app);
     let _ = app.emit("navigate", page);
 }
 
+/// Значок в трее. Левый щелчок открывает окно, правый показывает меню в стиле Бунта (см. `tray_menu`).
 fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "open", "Открыть Бунт", true, None::<&str>)?;
-    let discord = MenuItem::with_id(app, "go:discord", "Запрет Discord и YouTube", true, None::<&str>)?;
-    let telegram = MenuItem::with_id(app, "go:telegram", "Запрет Telegram", true, None::<&str>)?;
-    let vless = MenuItem::with_id(app, "go:vless", "VLESS", true, None::<&str>)?;
-    let proxy = MenuItem::with_id(app, "go:proxy", "Proxy", true, None::<&str>)?;
-    let dns = MenuItem::with_id(app, "go:dns", "DNS", true, None::<&str>)?;
-    let fptn = MenuItem::with_id(app, "go:fptn", "FPTN", true, None::<&str>)?;
-    let wg = MenuItem::with_id(app, "go:wg", "WireGuard / AmneziaWG", true, None::<&str>)?;
-    let updates = MenuItem::with_id(app, "go:updates", "Обновления", true, None::<&str>)?;
-    let settings = MenuItem::with_id(app, "go:settings", "Настройки", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Выход", true, None::<&str>)?;
-    let elevate = MenuItem::with_id(app, "elevate", "Дать Бунту права администратора", true, None::<&str>)?;
-    let sep1 = PredefinedMenuItem::separator(app)?;
-    let sep2 = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(
-        app,
-        &[&open, &sep1, &discord, &telegram, &vless, &proxy, &wg, &dns, &fptn, &sep2, &updates, &settings, &quit],
-    )?;
-    // Без прав администратора запрет работать не будет: в меню трея появляется пункт, который это исправляет
-    if !settings::is_admin_sync() {
-        menu.insert(&elevate, 1)?;
-    }
-    *app.state::<TrayItems>().discord.lock().unwrap() = Some(discord);
-
     let mut builder = TrayIconBuilder::new()
-        .menu(&menu)
-        .show_menu_on_left_click(false)
         .tooltip("Бунт")
-        .on_menu_event(|app, event| {
-            let id = event.id.as_ref();
-            if id == "open" {
-                show_main(app);
-            } else if id == "elevate" {
-                show_main(app);
-                let _ = app.emit("navigate", "home");
-                tauri::async_runtime::spawn(async { let _ = settings::relaunch_as_admin().await; });
-            } else if id == "quit" {
-                app.exit(0);
-            } else if let Some(page) = id.strip_prefix("go:") {
-                go_page(app, page);
-            }
-        })
         .on_tray_icon_event(|tray, event| {
             if let TrayIconEvent::Click {
-                button: MouseButton::Left,
+                button,
                 button_state: MouseButtonState::Up,
+                position,
                 ..
             } = event
             {
-                show_main(tray.app_handle());
+                match button {
+                    MouseButton::Left => show_main(tray.app_handle()),
+                    MouseButton::Right => tray_menu::open(tray.app_handle(), position.x, position.y),
+                    _ => {}
+                }
             }
         });
 
@@ -193,12 +155,10 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Интерфейс сообщает, включён ли запрет, и подпись пункта в трее меняется.
+/// Интерфейс сообщает, включён ли запрет, и подпись пункта в меню трея меняется.
 #[tauri::command]
-fn tray_set_discord(state: tauri::State<'_, TrayItems>, on: bool) {
-    if let Some(item) = state.discord.lock().unwrap().as_ref() {
-        let _ = item.set_text(if on { "Запрет Discord и YouTube · включён" } else { "Запрет Discord и YouTube · выключен" });
-    }
+fn tray_set_discord(state: tauri::State<'_, tray_menu::TrayState>, on: bool) {
+    state.set_discord(on);
 }
 
 #[tauri::command]
@@ -211,27 +171,25 @@ fn window_close(window: WebviewWindow) -> Result<(), String> {
     window.close().map_err(|e| e.to_string())
 }
 
+/// Скругляет углы окна в кастомном стиле заголовка и возвращает обычную форму в классическом.
 #[cfg(windows)]
-fn round_corners(window: &WebviewWindow) {
-    #[link(name = "dwmapi")]
-    extern "system" {
-        fn DwmSetWindowAttribute(hwnd: isize, attr: u32, value: &u32, size: u32) -> i32;
-    }
-    if let Ok(hwnd) = window.hwnd() {
-        let round: u32 = 2; // DWMWCP_ROUND
-        // 33 = DWMWA_WINDOW_CORNER_PREFERENCE
-        unsafe { DwmSetWindowAttribute(hwnd.0 as isize, 33, &round, 4) };
+fn shape_window(window: &tauri::Window, rounded: bool) {
+    if let (Ok(hwnd), Ok(size), Ok(scale)) = (window.hwnd(), window.outer_size(), window.scale_factor()) {
+        window_shape::apply(hwnd.0 as isize, size.width, size.height, scale, rounded);
     }
 }
 
+#[cfg(not(windows))]
+fn shape_window(_window: &tauri::Window, _rounded: bool) {}
+
 #[tauri::command]
-fn window_set_decorations(window: WebviewWindow, decorations: bool) -> Result<(), String> {
+fn window_set_decorations(window: tauri::Window, decorations: bool) -> Result<(), String> {
     window.set_decorations(decorations).map_err(|e| e.to_string())?;
     window.set_shadow(decorations).map_err(|e| e.to_string())?;
-    #[cfg(windows)]
-    round_corners(&window);
     let size = window.inner_size().map_err(|e| e.to_string())?;
-    window.set_size(size).map_err(|e| e.to_string())
+    window.set_size(size).map_err(|e| e.to_string())?;
+    shape_window(&window, !decorations);
+    Ok(())
 }
 
 pub fn run() {
@@ -244,7 +202,7 @@ pub fn run() {
     tauri::Builder::default()
         .manage(zapret::Zapret::default())
         .manage(settings::SettingsState(Mutex::new(settings::Settings::default())))
-        .manage(TrayItems { discord: Mutex::new(None) })
+        .manage(tray_menu::TrayState::default())
         // Второй запуск просто поднимает уже открытое окно.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             show_main(app);
@@ -270,6 +228,10 @@ pub fn run() {
             settings::is_admin,
             settings::relaunch_as_admin,
             tray_set_discord,
+            tray_menu::tray_state,
+            tray_menu::tray_present,
+            tray_menu::tray_action,
+            tray_menu::tray_hide,
             window_minimize,
             window_close,
             window_set_decorations,
@@ -379,6 +341,13 @@ pub fn run() {
             proxy::proxy_log
         ])
         .on_window_event(|window, event| {
+            // Меню трея прячется, как только теряет фокус
+            if window.label() == tray_menu::LABEL {
+                if let tauri::WindowEvent::Focused(false) = event {
+                    tray_menu::hide(window.app_handle());
+                }
+                return;
+            }
             if window.label() != "main" {
                 return;
             }
@@ -388,6 +357,19 @@ pub fn run() {
                 tauri::WindowEvent::CloseRequested { api, .. } if tray => {
                     api.prevent_close();
                     let _ = window.hide();
+                }
+                // Без трея закрытие окна выходит из Бунта: окно меню трея не должно удерживать его запущенным
+                tauri::WindowEvent::CloseRequested { .. } => {
+                    if let Some(menu) = window.app_handle().get_webview_window(tray_menu::LABEL) {
+                        let _ = menu.destroy();
+                    }
+                }
+                // Размер или масштаб экрана изменились: скруглённый контур окна нужно построить заново
+                #[cfg(windows)]
+                tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. } => {
+                    if window.is_decorated().map(|d| !d).unwrap_or(false) {
+                        shape_window(window, true);
+                    }
                 }
                 // Сворачивание (в том числе повторное нажатие на значок в панели задач) только убирает окно
                 // на панель задач. В трей Бунт уходит лишь по крестику.

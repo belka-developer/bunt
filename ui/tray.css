@@ -1,0 +1,49 @@
+/* Меню трея: те же цвета и скругления, что у блока .tray в styles.css. Окно прозрачное, вокруг меню поле под тень. */
+:root {
+  color-scheme: dark;
+  --win: #0a121a;
+  --panel-2: #13212d;
+  --line: #1a2b39;
+  --line-2: #24394a;
+  --fg: #e7eff6;
+  --muted: #8095a8;
+  --faint: #55697b;
+  --accent: #2fe3a5;
+  --shadow: rgba(0, 0, 0, 0.45);
+  --font-ui: 'Golos Text', system-ui, 'Segoe UI', sans-serif;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --win: #ffffff;
+  --panel-2: #f4f7f8;
+  --line: #dce5e9;
+  --line-2: #c7d4da;
+  --fg: #1b2b34;
+  --muted: #536975;
+  --faint: #71838d;
+  --accent: #087f5b;
+  --shadow: rgba(31, 54, 66, 0.20);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: transparent; overflow: hidden; }
+body {
+  padding: 10px;
+  color: var(--fg);
+  font: 13px/1.4 var(--font-ui);
+  user-select: none;
+  cursor: default;
+}
+button { font: inherit; color: inherit; }
+.ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+.tray { background: var(--win); border: 1px solid var(--line-2); border-radius: 12px; overflow: hidden; box-shadow: 0 6px 18px var(--shadow); }
+.tray-head { padding: 10px 12px; display: flex; gap: 8px; align-items: center; border-bottom: 1px solid var(--line); font-size: 12.5px; font-weight: 600; }
+.tray-head .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.tray ul { list-style: none; margin: 0; padding: 6px; }
+.tray li button { width: 100%; display: flex; align-items: center; gap: 10px; background: none; border: 0; font-size: 13px; padding: 8px 10px; border-radius: 7px; cursor: pointer; text-align: left; }
+.tray li button:hover, .tray li button:focus-visible { background: var(--panel-2); outline: none; }
+.tray li .ic { color: var(--muted); }
+.tray li .chk { margin-left: auto; padding-left: 12px; color: var(--accent); font-size: 11.5px; }
+.tray li .chk.off { color: var(--faint); }
+.tray li.sep { height: 1px; background: var(--line); margin: 5px 6px; }
+.tray-foot { display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
