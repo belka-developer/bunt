@@ -23,6 +23,8 @@ extern "system" {
 #[link(name = "user32")]
 extern "system" {
     fn SetWindowRgn(hwnd: isize, region: isize, redraw: i32) -> i32;
+    fn SetWindowPos(hwnd: isize, after: isize, x: i32, y: i32, cx: i32, cy: i32, flags: u32) -> i32;
+    fn RedrawWindow(hwnd: isize, rect: *const std::ffi::c_void, region: isize, flags: u32) -> i32;
 }
 
 /// Скругляет углы окна (`rounded = true`) или возвращает обычную форму.
@@ -46,5 +48,20 @@ pub fn apply(hwnd: isize, width: u32, height: u32, scale: f64, rounded: bool) {
     } else {
         // Обычная форма: на Windows 11 углы уже скруглил DWM
         unsafe { SetWindowRgn(hwnd, 0, 1) };
+    }
+}
+
+/// После смены рамки окна просит Windows пересчитать рамку и полностью перерисовать окно.
+/// Без этого на Windows 10 остаётся «призрак» старой рамки, а клики не попадают в интерфейс,
+/// пока окно не сдвинуть. В обработчике размера окна не вызывать: это вызовет новое событие размера.
+#[cfg(windows)]
+pub fn refresh(hwnd: isize) {
+    // SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED
+    const FRAME_CHANGED: u32 = 0x0001 | 0x0002 | 0x0004 | 0x0010 | 0x0020;
+    // RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW | RDW_FRAME
+    const REDRAW: u32 = 0x0001 | 0x0004 | 0x0080 | 0x0100 | 0x0400;
+    unsafe {
+        SetWindowPos(hwnd, 0, 0, 0, 0, 0, FRAME_CHANGED);
+        RedrawWindow(hwnd, std::ptr::null(), 0, REDRAW);
     }
 }
