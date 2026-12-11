@@ -1,3 +1,5 @@
+@import url("./overrides.css");
+
 /* Шрифты лежат внутри приложения, чтобы интерфейс не зависел от сети. Источник: Fontsource (лицензия OFL). */
 
 /* golos-text-cyrillic-400-normal */
