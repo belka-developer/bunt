@@ -1,8 +1,8 @@
 /* Правки оформления поверх styles.css. Подключается из fonts.css, так как этот файл уже есть в index.html.
    Селекторы нарочно сильнее обычных, чтобы побеждать, даже когда styles.css загружается позже. */
 
-/* Кастомный заголовок: кнопки окна не должны прижиматься к скруглённому углу.
-   Отступ справа больше, кнопки ниже и с скруглёнными краями при наведении. */
-body.app.custom-titlebar .titlebar { padding: 0 16px 0 12px; }
-body.app.custom-titlebar .titlebar .wctl { gap: 4px; }
-body.app.custom-titlebar .titlebar .wc { width: 40px; height: 28px; border-radius: 8px; }
+/* Кастомный заголовок, как в стоковом Windows 10: кнопки на всю высоту заголовка и вплотную к правому краю,
+   поэтому красная заливка крестика доходит до угла. Скругление угла делает само окно (см. window_shape.rs). */
+body.app.custom-titlebar .titlebar { padding: 0 0 0 12px; }
+body.app.custom-titlebar .titlebar .wctl { gap: 0; height: 100%; }
+body.app.custom-titlebar .titlebar .wc { width: 46px; height: 100%; border-radius: 0; }

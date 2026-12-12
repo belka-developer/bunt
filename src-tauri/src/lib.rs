@@ -27,7 +27,7 @@ use serde::Serialize;
 use std::sync::Mutex;
 use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, Emitter, Manager, PhysicalSize, WebviewWindow,
+    AppHandle, Emitter, Manager, WebviewWindow,
 };
 use tauri_plugin_updater::UpdaterExt;
 
@@ -189,12 +189,8 @@ fn window_set_decorations(window: tauri::Window, decorations: bool) -> Result<()
     shape_window(&window, false);
     window.set_decorations(decorations).map_err(|e| e.to_string())?;
     window.set_shadow(decorations).map_err(|e| e.to_string())?;
-    // Рамка меняет внешний размер окна, поэтому возвращаем прежний размер содержимого. Сначала на пиксель
-    // больше: так WebView2 точно пересчитает свою область, иначе на Windows 10 клики «уезжают»,
-    // пока окно не сдвинуть.
-    window
-        .set_size(PhysicalSize::new(inner.width + 1, inner.height))
-        .map_err(|e| e.to_string())?;
+    // Рамка меняет внешний размер окна, поэтому возвращаем прежний размер содержимого. Этот же вызов
+    // заставляет WebView2 пересчитать свою область (вариант без подвижки на пиксель).
     window.set_size(inner).map_err(|e| e.to_string())?;
     shape_window(&window, !decorations);
     #[cfg(windows)]
