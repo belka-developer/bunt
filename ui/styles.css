@@ -835,12 +835,28 @@ html.app-shell body.app.custom-titlebar .view { height: 100%; min-height: 0; }
 .nav.nav-icon .ic { width: 19px; height: 19px; }
 .nav.journal-nav { width: 100%; }
 .journal-panel { padding-bottom: 8px; }
+.journal-head { align-items: center; }
+.journal-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 8px; }
+.journal-tools .journal-search { flex: 1 1 220px; min-width: 180px; }
+.journal-tools select { min-width: 145px; }
+.journal-options { display: flex; justify-content: flex-end; min-height: 27px; }
+.journal-options .checkbox-row { margin: 0; color: var(--muted); font-size: 12px; }
+.journal-options input { accent-color: var(--accent); }
 .event-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; max-height: min(68vh, 680px); overflow: auto; }
-.event-log li { display: grid; grid-template-columns: max-content max-content minmax(0, 1fr); align-items: baseline; gap: 8px; padding: 9px 10px; border-radius: 7px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12.5px; }
+.event-log li { display: grid; grid-template-columns: max-content max-content max-content minmax(0, 1fr); align-items: baseline; gap: 8px; padding: 9px 10px; border-radius: 7px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: 12.5px; }
 .event-log li:last-child { border-bottom: 0; }
 .event-log li .t { color: var(--faint); font-family: var(--font-mono); font-size: 11px; }
 .event-log li .nm { color: var(--fg); font-weight: 600; }
 .event-log li.ok > .ic { color: var(--accent); width: 14px; height: 14px; }
+.event-log li.level-error { background: rgba(255, 93, 108, 0.07); }
+.event-log li.level-warn { background: rgba(242, 180, 65, 0.07); }
+.event-log li.level-error .t { color: var(--bad); }
+.event-log li.level-warn .t { color: var(--warn); }
+.level-badge { display: inline-flex; align-items: center; min-height: 18px; padding: 1px 6px; border-radius: 999px; font: 600 10px/1 var(--font-mono); letter-spacing: .03em; }
+.level-info .level-badge { color: var(--info); background: rgba(58, 168, 255, 0.12); }
+.level-warn .level-badge { color: var(--warn); background: rgba(242, 180, 65, 0.14); }
+.level-error .level-badge { color: var(--bad); background: rgba(255, 93, 108, 0.14); }
+.event-log li.journal-empty { display: block; padding: 24px 10px; text-align: center; color: var(--faint); }
 @media (max-width: 760px) {
   .side { flex-direction: row; align-items: center; justify-content: space-between; overflow: visible; }
   .side .primary-nav { display: flex; gap: 4px; }

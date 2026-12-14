@@ -69,6 +69,7 @@
 
   var S = {
     page: 'home',
+    journal: { query: '', service: 'all', status: 'all', autoScroll: true },
     on: { discord: false, telegram: false, fptn: false, vless: false, proxy: false, wg: false },
     discord: { mode: 'auto', strategy: 'general (ALT2)', game: 'disabled', tcpPorts: '1024-65535', udpPorts: '1024-65535', custom: [], ipset: 'none', ytws: 'ws-disorder', results: {}, free: null, scanHours: '0', scanLast: 0, autoupd: true, ipsetUpdated: 'ещё не обновляли' },
     telegram: { port: '1443', link: '' },
@@ -146,6 +147,39 @@
   var get = function (p) { return p.split('.').reduce(function (o, k) { return o[k]; }, S); };
   var set = function (p, v) { var a = p.split('.'); var k = a.pop(); a.reduce(function (o, x) { return o[x]; }, S)[k] = v; };
 
+  /* Журнал событий */
+  function journalSave() {
+    try { localStorage.setItem('bunt-journal', JSON.stringify(S.logs.slice(-500))); } catch (_) {}
+  }
+  function journalLoad() {
+    try {
+      var saved = JSON.parse(localStorage.getItem('bunt-journal') || 'null');
+      if (Array.isArray(saved)) S.logs = saved.filter(function (x) { return x && x.m && x.t; }).slice(-500);
+      var auto = localStorage.getItem('bunt-journal-autoscroll');
+      if (auto !== null) S.journal.autoScroll = auto !== 'false';
+    } catch (_) {}
+  }
+  function journalFormat(l) {
+    return '[' + (l.t || '') + '] [' + (l.level || 'INFO').toUpperCase() + '] ' + (l.svc ? l.svc + ' — ' : '') + l.m;
+  }
+  function journalLevel(e) {
+    if (e.level) return String(e.level).toLowerCase();
+    var text = String(e.m || '');
+    if (e.ok) return 'info';
+    if (/ошиб|error|failed|не удалось|не поднялся|не подключ|сбой|нарушен/i.test(text)) return 'error';
+    if (/предупреж|внимани|восстанавливаем|пропущен|чужой|остановился|не включён/i.test(text)) return 'warn';
+    return 'info';
+  }
+  function journalServices() {
+    var names = {};
+    S.logs.forEach(function (l) { if (l.svc) names[l.svc] = true; });
+    return Object.keys(names).sort(function (a, b) { return a.localeCompare(b, 'ru'); });
+  }
+  function journalSaveView() {
+    try { localStorage.setItem('bunt-journal-autoscroll', String(S.journal.autoScroll)); } catch (_) {}
+  }
+  function addLog(e) { e.t = hms(); e.level = journalLevel(e); S.logs.push(e); if (S.logs.length > 500) S.logs.shift(); journalSave(); renderLog(); }
+
   /* уведомления */
   function toast(msg, kind) {
     var el = document.createElement('div');
@@ -154,17 +188,36 @@
     $('#toasts').appendChild(el);
     setTimeout(function () { el.remove(); }, 3400 + Math.min(String(msg).length, 700) * 20);
   }
-  function addLog(e) { e.t = hms(); S.logs.push(e); if (S.logs.length > 80) S.logs.shift(); renderLog(); }
-
   /* отрисовка */
   function renderLog() {
     var ul = $('#log');
     if (!ul) return;
-    ul.innerHTML = S.logs.map(function (l) {
+    var search = String(S.journal.query || '').trim().toLowerCase();
+    var filtered = S.logs.filter(function (l) {
+      if (S.journal.service !== 'all' && (l.svc || 'Система') !== S.journal.service) return false;
+      if (S.journal.status === 'ok' && !l.ok) return false;
+      if (S.journal.status === 'other' && l.ok) return false;
+      return !search || journalFormat(l).toLowerCase().indexOf(search) >= 0;
+    });
+    var serviceSelect = $('#journalService');
+    if (serviceSelect) {
+      var currentService = S.journal.service;
+      serviceSelect.innerHTML = '<option value="all">Все модули</option>' + journalServices().map(function (name) {
+        return '<option value="' + esc(name) + '">' + esc(name) + '</option>';
+      }).join('');
+      serviceSelect.value = journalServices().indexOf(currentService) >= 0 ? currentService : 'all';
+      if (serviceSelect.value !== currentService) S.journal.service = 'all';
+    }
+    var count = $('#journalCount');
+    if (count) count.textContent = filtered.length + ' из ' + S.logs.length + ' записей';
+    var autoScroll = $('#journalAutoScroll');
+    if (autoScroll) autoScroll.checked = S.journal.autoScroll;
+    ul.innerHTML = filtered.length ? filtered.map(function (l) {
       var body = l.svc ? '<span class="nm">' + esc(l.svc) + '</span> — ' + esc(l.m) : esc(l.m);
-      return '<li class="' + (l.ok ? 'ok' : '') + '"><span class="t">[' + l.t + ']</span>' + (l.ok ? ico('check') : '') + '<span>' + body + '</span></li>';
-    }).join('');
-    ul.scrollTop = ul.scrollHeight;
+      var level = journalLevel(l), label = level.toUpperCase();
+      return '<li class="level-' + level + ' ' + (l.ok ? 'ok' : '') + '"><span class="t">[' + l.t + ']</span><span class="level-badge">' + label + '</span>' + (l.ok ? ico('check') : '') + '<span>' + body + '</span></li>';
+    }).join('') : '<li class="journal-empty"><span>Нет событий, соответствующих фильтрам.</span></li>';
+    if (S.journal.autoScroll) ul.scrollTop = ul.scrollHeight;
   }
 
   function renderCards() {
@@ -3034,6 +3087,26 @@
     wImportText: wImportText, wRepair: wRepair, wLog: wLog,
     wPick: function (a) { wPick(a); }, wDel: function (a) { wDelAsk(a); }, wDelDo: function (a) { wDelDo(a); }, wView: function (a) { wView(a); },
     wAdapter: function (a) { wAdapter(a); }, wReplace: function (a) { wReplace(a); },
+    journalReset: function () {
+      S.journal.query = ''; S.journal.service = 'all'; S.journal.status = 'all';
+      var input = $('#journalSearch'), status = $('#journalStatus');
+      if (input) input.value = '';
+      if (status) status.value = 'all';
+      renderLog();
+    },
+    journalClear: function () {
+      if (!S.logs.length || !window.confirm('Очистить весь журнал?')) return;
+      S.logs = []; journalSave(); renderLog();
+    },
+    journalExport: function () {
+      var rows = S.logs.map(journalFormat);
+      if (!rows.length) { toast('Журнал пуст.', 'warn'); return; }
+      var blob = new Blob([rows.join('\n') + '\n'], { type: 'text/plain;charset=utf-8' });
+      var url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = 'bunt-journal-' + new Date().toISOString().slice(0, 10) + '.txt';
+      document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+      toast('Журнал экспортирован.');
+    },
     updateOne: updateOne,
     installComp: installComp,
     elevate: elevate,
@@ -3230,6 +3303,13 @@
       var q = el.value.trim().toLowerCase();
       $$('#vProcList button').forEach(function (b) { b.hidden = !!q && b.dataset.q.indexOf(q) < 0; });
     }
+    if (el && el.id === 'journalSearch') { S.journal.query = el.value; renderLog(); }
+  });
+  document.addEventListener('change', function (e) {
+    var el = e.target;
+    if (el.id === 'journalService') { S.journal.service = el.value; renderLog(); return; }
+    if (el.id === 'journalStatus') { S.journal.status = el.value; renderLog(); return; }
+    if (el.id === 'journalAutoScroll') { S.journal.autoScroll = el.checked; journalSaveView(); return; }
   });
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') closeModal();
@@ -3262,6 +3342,7 @@
   })();
 
   /* старт */
+  journalLoad();
   S.comps.forEach(function (c) { if (c.id !== 'app') c.demo = true; });
   /* в настоящем приложении до первой проверки не пишем «Актуально» */
   if (inTauri) { S.sec.items = []; S.sec.last = 'ещё не запускалась'; startPending = true; S.comps.forEach(function (c) { c.checked = false; }); }

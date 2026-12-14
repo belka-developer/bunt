@@ -143,11 +143,22 @@
             <div class="page-head">
               <div>
                 <h1>Журнал</h1>
-                <p class="sub">Последние события и изменения состояния модулей.</p>
+                <p class="sub">История событий и изменений состояния модулей. Записи сохраняются на этом компьютере.</p>
               </div>
             </div>
             <div class="panel journal-panel">
-              <div class="panel-head"><h3>События</h3><span class="note">Последние 80 записей</span></div>
+              <div class="panel-head journal-head"><h3>События</h3><span class="note" id="journalCount">0 записей</span></div>
+              <div class="journal-tools" role="toolbar" aria-label="Управление журналом">
+                <input class="field journal-search" id="journalSearch" type="search" placeholder="Поиск по журналу…" aria-label="Поиск по журналу">
+                <select class="field" id="journalService" aria-label="Фильтр по модулю"><option value="all">Все модули</option></select>
+                <select class="field" id="journalStatus" aria-label="Фильтр по результату">
+                  <option value="all">Все события</option><option value="ok">Успешные</option><option value="other">События и ошибки</option>
+                </select>
+                <button class="btn sm" data-act="journalReset">Сбросить</button>
+                <button class="btn sm" data-act="journalExport">Экспорт</button>
+                <button class="btn sm danger" data-act="journalClear">Очистить</button>
+              </div>
+              <div class="journal-options"><label class="checkbox-row"><input type="checkbox" id="journalAutoScroll" checked> Прокручивать к новым событиям</label></div>
               <ul id="log" class="event-log" aria-live="polite"></ul>
             </div>
           </section>
@@ -831,7 +842,7 @@
             <div class="page-head">
               <div>
                 <h1>Настройки</h1>
-                <p class="sub">Простой и понятный интерфейс.</p>
+                <p class="sub">Технические параметры работы Бунта и внешний вид интерфейса.</p>
               </div>
             </div>
             <div class="cols">
@@ -843,15 +854,6 @@
                   <div class="row"><span class="lbl">Сворачивать в трей</span><button class="sw" role="switch" data-sw="settings.tray" aria-label="Сворачивать в трей"></button></div>
                   <div class="row"><span class="lbl">Показывать уведомления</span><button class="sw" role="switch" data-sw="settings.notify" aria-label="Показывать уведомления"></button></div>
                   <div class="row"><span class="lbl">Проверять обновления автоматически</span><button class="sw" role="switch" data-sw="settings.autoupdate" aria-label="Проверять обновления автоматически"></button></div>
-                  <div class="row"><div class="lbl">Анимации интерфейса<small>Анимации значков меню.</small></div><button class="sw" role="switch" data-sw="settings.animations" aria-label="Анимации интерфейса"></button></div>
-                  <div class="row"><div class="lbl">Стиль заголовка окна<small>Классический использует заголовок Windows, кастомный — кнопки Бунта.</small></div><select class="field" id="titlebarStyle" data-bind="settings.titlebar_style" style="width:170px" aria-label="Стиль заголовка окна"><option value="classic">Классический</option><option value="custom">Кастомный</option></select></div>
-                  <div class="row"><div class="lbl">Разрешение окна<small>«Произвольный» позволяет менять размер, перетаскивая края окна.</small></div><select class="field" id="windowResolution" data-bind="settings.window_resolution" style="width:170px" aria-label="Разрешение окна"><option value="custom">Произвольный</option><option value="1040x550">1040 × 550 (по умолчанию)</option><option value="1180x780">1180 × 780</option><option value="1280x720">1280 × 720</option><option value="1366x768">1366 × 768</option><option value="1440x900">1440 × 900</option><option value="1600x900">1600 × 900</option><option value="1920x1080">1920 × 1080</option></select></div>
-                  <div class="row window-size-row" id="windowSizeRow" hidden><div class="lbl">Произвольный размер<small>Допустимо: ширина 640–3840, высота 480–2160 логических пикселей.</small></div><div class="window-size-fields"><label>Ш <input class="field" id="windowWidth" data-bind="settings.window_width" type="number" min="640" max="3840" step="1" aria-label="Ширина окна"></label><span>×</span><label>В <input class="field" id="windowHeight" data-bind="settings.window_height" type="number" min="480" max="2160" step="1" aria-label="Высота окна"></label></div></div>
-                  <div class="row"><div class="lbl">Плавность прокрутки<small>Чем выше значение, тем мягче прокручивается страница.</small></div><div class="range-control"><input type="range" id="scrollSmoothness" data-bind="settings.scroll_smoothness" min="1" max="10" step="1" value="6" aria-label="Плавность прокрутки"><output id="scrollSmoothnessValue" for="scrollSmoothness">6/10</output></div></div>
-                  <div class="row"><span class="lbl">Тема интерфейса</span>
-                    <select class="field" id="themeSelect" style="width:170px" aria-label="Тема интерфейса"><option value="dark">Тёмная</option><option value="light">Светлая</option></select></div>
-                  <div class="row"><span class="lbl">Язык интерфейса</span>
-                    <select class="field" style="width:170px" aria-label="Язык интерфейса"><option>Русский</option><option disabled>English (скоро)</option></select></div>
                 </div>
               </div>
               <div class="stack">
@@ -866,6 +868,16 @@
                     </div>
                   </div>
                   <p class="note mt">Лицензия: GNU General Public License v3.0. Сделано для тех, кто ценит свободу.</p>
+                </div>
+                <div class="panel">
+                  <h3>Визуальные настройки</h3>
+                  <div class="row"><div class="lbl">Анимации интерфейса<small>Анимации значков меню.</small></div><button class="sw" role="switch" data-sw="settings.animations" aria-label="Анимации интерфейса"></button></div>
+                  <div class="row"><div class="lbl">Стиль заголовка окна<small>Классический использует заголовок Windows, кастомный — кнопки Бунта.</small></div><select class="field" id="titlebarStyle" data-bind="settings.titlebar_style" style="width:170px" aria-label="Стиль заголовка окна"><option value="classic">Классический</option><option value="custom">Кастомный</option></select></div>
+                  <div class="row"><div class="lbl">Разрешение окна<small>«Произвольный» позволяет менять размер, перетаскивая края окна.</small></div><select class="field" id="windowResolution" data-bind="settings.window_resolution" style="width:170px" aria-label="Разрешение окна"><option value="custom">Произвольный</option><option value="1040x550">1040 × 550 (по умолчанию)</option><option value="1180x780">1180 × 780</option><option value="1280x720">1280 × 720</option><option value="1366x768">1366 × 768</option><option value="1440x900">1440 × 900</option><option value="1600x900">1600 × 900</option><option value="1920x1080">1920 × 1080</option></select></div>
+                  <div class="row window-size-row" id="windowSizeRow" hidden><div class="lbl">Произвольный размер<small>Допустимо: ширина 640–3840, высота 480–2160 логических пикселей.</small></div><div class="window-size-fields"><label>Ш <input class="field" id="windowWidth" data-bind="settings.window_width" type="number" min="640" max="3840" step="1" aria-label="Ширина окна"></label><span>×</span><label>В <input class="field" id="windowHeight" data-bind="settings.window_height" type="number" min="480" max="2160" step="1" aria-label="Высота окна"></label></div></div>
+                  <div class="row"><div class="lbl">Плавность прокрутки<small>Чем выше значение, тем мягче прокручивается страница.</small></div><div class="range-control"><input type="range" id="scrollSmoothness" data-bind="settings.scroll_smoothness" min="1" max="10" step="1" value="6" aria-label="Плавность прокрутки"><output id="scrollSmoothnessValue" for="scrollSmoothness">6/10</output></div></div>
+                  <div class="row"><span class="lbl">Тема интерфейса</span><select class="field" id="themeSelect" style="width:170px" aria-label="Тема интерфейса"><option value="dark">Тёмная</option><option value="light">Светлая</option></select></div>
+                  <div class="row"><span class="lbl">Язык интерфейса</span><select class="field" style="width:190px" aria-label="Язык интерфейса"><option value="ru">🇷🇺 | Русский</option><option value="en" disabled>🇬🇧 | English (скоро)</option></select></div>
                 </div>
               </div>
             </div>

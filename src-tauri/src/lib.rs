@@ -30,6 +30,7 @@ use tauri::{
     AppHandle, Emitter, Manager, WebviewWindow,
 };
 use tauri_plugin_updater::UpdaterExt;
+use tauri_plugin_notification::NotificationExt;
 
 #[derive(Serialize)]
 struct AppInfo {
@@ -230,6 +231,7 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             show_main(app);
         }))
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             app_info,
@@ -376,12 +378,21 @@ pub fn run() {
             if window.label() != "main" {
                 return;
             }
-            let tray = window.state::<settings::SettingsState>().0.lock().unwrap().tray;
+            let settings = window.state::<settings::SettingsState>().0.lock().unwrap().clone();
             match event {
                 // Закрытие окна прячет Бунт в трей (выход есть в меню трея)
-                tauri::WindowEvent::CloseRequested { api, .. } if tray => {
+                tauri::WindowEvent::CloseRequested { api, .. } if settings.tray => {
                     api.prevent_close();
                     let _ = window.hide();
+                    if settings.notify {
+                        let _ = window
+                            .app_handle()
+                            .notification()
+                            .builder()
+                            .title("Бунт")
+                            .body("Bunt ушёл в трей")
+                            .show();
+                    }
                 }
                 // Без трея закрытие окна выходит из Бунта: окно меню трея не должно удерживать его запущенным
                 tauri::WindowEvent::CloseRequested { .. } => {
