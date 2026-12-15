@@ -872,12 +872,15 @@
                 <div class="panel">
                   <h3>Визуальные настройки</h3>
                   <div class="row"><div class="lbl">Анимации интерфейса<small>Анимации значков меню.</small></div><button class="sw" role="switch" data-sw="settings.animations" aria-label="Анимации интерфейса"></button></div>
+                  <div class="row"><div class="lbl">Звуки интерфейса<small>Звук нажатий и другие звуки интерфейса.</small></div><button class="sw" role="switch" data-sw="settings.sounds_enabled" aria-label="Звуки интерфейса"></button></div>
+                  <div class="row"><div class="lbl">Громкость звуков<small>Настройка громкости звуков интерфейса.</small></div><div class="range-control"><input type="range" id="soundVolume" data-bind="settings.sounds_volume" min="0" max="100" step="1" value="35" aria-label="Громкость звуков"><output id="soundVolumeValue" for="soundVolume">35%</output></div></div>
+                  <div class="row"><div class="lbl snow-setting-label">Снег <span class="new-year-badge" id="newYearBadge" aria-label="Новый год 2027">[NEW YEAR: 2027]</span><small>Снежинки реагируют на перемещение окна.</small></div><button class="sw" id="snowSwitch" role="switch" aria-checked="false" aria-label="Снег"></button></div>
                   <div class="row"><div class="lbl">Стиль заголовка окна<small>Классический использует заголовок Windows, кастомный — кнопки Бунта.</small></div><select class="field" id="titlebarStyle" data-bind="settings.titlebar_style" style="width:170px" aria-label="Стиль заголовка окна"><option value="classic">Классический</option><option value="custom">Кастомный</option></select></div>
                   <div class="row"><div class="lbl">Разрешение окна<small>«Произвольный» позволяет менять размер, перетаскивая края окна.</small></div><select class="field" id="windowResolution" data-bind="settings.window_resolution" style="width:170px" aria-label="Разрешение окна"><option value="custom">Произвольный</option><option value="1040x550">1040 × 550 (по умолчанию)</option><option value="1180x780">1180 × 780</option><option value="1280x720">1280 × 720</option><option value="1366x768">1366 × 768</option><option value="1440x900">1440 × 900</option><option value="1600x900">1600 × 900</option><option value="1920x1080">1920 × 1080</option></select></div>
                   <div class="row window-size-row" id="windowSizeRow" hidden><div class="lbl">Произвольный размер<small>Допустимо: ширина 640–3840, высота 480–2160 логических пикселей.</small></div><div class="window-size-fields"><label>Ш <input class="field" id="windowWidth" data-bind="settings.window_width" type="number" min="640" max="3840" step="1" aria-label="Ширина окна"></label><span>×</span><label>В <input class="field" id="windowHeight" data-bind="settings.window_height" type="number" min="480" max="2160" step="1" aria-label="Высота окна"></label></div></div>
                   <div class="row"><div class="lbl">Плавность прокрутки<small>Чем выше значение, тем мягче прокручивается страница.</small></div><div class="range-control"><input type="range" id="scrollSmoothness" data-bind="settings.scroll_smoothness" min="1" max="10" step="1" value="6" aria-label="Плавность прокрутки"><output id="scrollSmoothnessValue" for="scrollSmoothness">6/10</output></div></div>
                   <div class="row"><span class="lbl">Тема интерфейса</span><select class="field" id="themeSelect" style="width:170px" aria-label="Тема интерфейса"><option value="dark">Тёмная</option><option value="light">Светлая</option></select></div>
-                  <div class="row"><span class="lbl">Язык интерфейса</span><select class="field" style="width:190px" aria-label="Язык интерфейса"><option value="ru">🇷🇺 | Русский</option><option value="en" disabled>🇬🇧 | English (скоро)</option></select></div>
+                  <div class="row"><span class="lbl">Язык интерфейса</span><select class="field" style="width:190px" aria-label="Язык интерфейса"><option value="ru" data-flag="ru">Русский</option><option value="en" data-flag="gb" disabled>English (скоро)</option></select></div>
                 </div>
               </div>
             </div>
@@ -907,5 +910,7 @@
 <div class="toasts" id="toasts" aria-live="polite"></div>
 
 <script src="app.js"></script>
+<script src="sounds.js"></script>
+<script src="snow.js"></script>
 </body>
 </html>

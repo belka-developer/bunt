@@ -236,14 +236,24 @@ h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.01em; text-wrap: bala
 .ui-select-button:hover, .ui-select-button[aria-expanded="true"] { border-color: var(--accent); }
 .ui-select-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ui-select-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ui-select-label, .ui-select-option { gap: 4px; }
+.ui-select-label { display: inline-flex; align-items: center; }
+.ui-select-content { display: inline-flex; align-items: center; width: max-content; min-width: 0; flex: 0 0 auto; gap: 3px; }
+.ui-select-flag { width: 20px; height: 14px; flex: none; object-fit: cover; overflow: hidden; border-radius: 4px; border: 0; }
+.ui-select-separator { display: inline-block; margin: 0 1px; color: var(--muted); font-size: 14px; font-weight: 600; line-height: 1; }
 .ui-select-chevron { width: 7px; height: 7px; flex: none; border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: rotate(45deg) translateY(-2px); transition: transform .16s ease; }
 .ui-select-button[aria-expanded="true"] .ui-select-chevron { transform: rotate(225deg) translate(-1px, -1px); }
 .ui-select-menu { position: absolute; top: calc(100% + 6px); right: 0; width: 100%; min-width: 168px; max-height: min(320px, 55vh); overflow-y: auto; padding: 5px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--panel); box-shadow: 0 12px 30px rgba(0, 0, 0, .26); }
 .ui-select-menu[hidden] { display: none; }
-.ui-select-option { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 32px; border: 0; border-radius: 6px; background: transparent; color: var(--fg); padding: 6px 9px; font: 13px var(--font-ui); text-align: left; cursor: pointer; }
+.ui-select-option { display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; min-height: 32px; border: 0; border-radius: 6px; background: transparent; color: var(--fg); padding: 6px 9px; font: 13px var(--font-ui); text-align: left; cursor: pointer; }
+/* ФЛАГ НА ФОН ФЛАГ НА ФОН ФЛАГ НА ФОН
+.ui-select-option[data-flag="gb"] { background-image: linear-gradient(90deg, rgba(17, 27, 39, .96) 0%, rgba(17, 27, 39, .86) 42%, rgba(17, 27, 39, .18) 100%), url("assets/english-language-banner.png"); background-position: center; background-size: cover; }
+.ui-select-option[data-flag="gb"]:disabled { opacity: 1; color: var(--fg); cursor: not-allowed; }
+.ui-select-option[data-flag="gb"]:hover, .ui-select-option[data-flag="gb"]:focus-visible { background-image: linear-gradient(90deg, rgba(17, 27, 39, .92) 0%, rgba(17, 27, 39, .78) 42%, rgba(17, 27, 39, .12) 100%), url("assets/english-language-banner.png"); background-position: center; background-size: cover; }
+ФЛАГ НА ФОН ФЛАГ НА ФОН ФЛАГ НА ФОН */
 .ui-select-option:hover, .ui-select-option:focus-visible { outline: none; background: var(--accent-soft); }
 .ui-select-option[aria-selected="true"] { color: var(--accent); font-weight: 600; }
-.ui-select-option[aria-selected="true"]::after { content: "✓"; color: var(--accent); font-size: 12px; }
+.ui-select-option[aria-selected="true"]::after { content: "✓"; margin-left: auto; color: var(--accent); font-size: 12px; }
 .ui-select-native { position: absolute !important; width: 1px !important; height: 1px !important; opacity: 0 !important; pointer-events: none !important; }
 :root[data-theme="light"] .ui-select-menu { box-shadow: 0 10px 28px rgba(31, 54, 66, .16); }
 
@@ -797,6 +807,14 @@ html.app-shell body.app.custom-titlebar .shell { height: calc(100% - 38px); }
 
 /* beta-плашка в боковом меню */
 .beta { margin-left: auto; padding: 1px 6px; border-radius: 6px; font-size: 9.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #ffb454; background: rgba(255, 159, 28, 0.14); border: 1px solid rgba(255, 159, 28, 0.35); line-height: 1.5; }
+
+/* Новогодняя гирлянда рядом с переключателем снега. */
+.new-year-badge { --garland-color: #ffd166; --garland-glow: rgba(255, 209, 102, .72); display: inline-block; margin-left: 7px; padding: 1px 5px; border-radius: 5px; color: var(--garland-color); background: transparent; font: 700 10px/1.45 var(--font-mono); letter-spacing: .045em; white-space: nowrap; vertical-align: 2px; text-shadow: 0 0 4px var(--garland-glow); box-shadow: none; animation: new-year-garland 1.35s ease-in-out infinite; }
+.new-year-badge.mode-gold { --garland-color: #ffd166; --garland-glow: rgba(255, 209, 102, .72); }
+.new-year-badge.mode-red { --garland-color: #ff6b6b; --garland-glow: rgba(255, 107, 107, .72); }
+.new-year-badge.mode-green { --garland-color: #59e391; --garland-glow: rgba(89, 227, 145, .72); }
+.new-year-badge.mode-ice { --garland-color: #8ed8ff; --garland-glow: rgba(142, 216, 255, .78); }
+@keyframes new-year-garland { 0%, 100% { opacity: .72; filter: saturate(.88) brightness(.9); transform: translateY(0) scale(.99); } 42% { opacity: 1; filter: saturate(1.18) brightness(1.18); transform: translateY(-.5px) scale(1.02); } 58% { opacity: .82; filter: saturate(1) brightness(1); transform: translateY(0) scale(1); } }
 
 :root.animations-disabled *,
 :root.animations-disabled *::before,

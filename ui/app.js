@@ -118,11 +118,16 @@
       { g: 'Автозапуск и система', t: 'Файл hosts', st: 'ok', note: 'Нет записей, которые перенаправляют Discord, YouTube, Telegram или GitHub.' },
       { g: 'Автозапуск и система', t: 'Сам Бунт', st: 'info', note: 'Бунт не подписан цифровой подписью, это нормально для программы с открытым кодом.' }
     ] },
-    settings: { autostart: true, autostart_admin: false, tray: true, notify: true, autoupdate: true, animations: true, titlebar_style: 'classic', window_resolution: '1040x550', window_width: 1040, window_height: 550, scroll_smoothness: 6 }
+    settings: { autostart: true, autostart_admin: false, tray: true, notify: true, autoupdate: true, animations: true, titlebar_style: 'classic', window_resolution: '1040x550', window_width: 1040, window_height: 550, scroll_smoothness: 6, sounds_enabled: true, sounds_volume: 35 }
   };
   if (!inTauri) {
     try { S.settings.animations = localStorage.getItem('bunt-ui-animations') !== 'false'; } catch (_) {}
     try { if (localStorage.getItem('bunt-titlebar-style') === 'custom') S.settings.titlebar_style = 'custom'; } catch (_) {}
+    try { S.settings.sounds_enabled = localStorage.getItem('bunt-sounds-enabled') !== 'false'; } catch (_) {}
+    try {
+      var savedSoundVolume = localStorage.getItem('bunt-sounds-volume');
+      if (savedSoundVolume !== null) S.settings.sounds_volume = Math.max(0, Math.min(100, Number(savedSoundVolume) || 0));
+    } catch (_) {}
   }
   if (!inTauri) {   /* в обычном браузере показываем примерные серверы */
     S.fptn.tokenSet = true; S.fptn.hint = 'fptnb…demo';
@@ -761,6 +766,21 @@
   }
 
 
+  function applySoundSettings() {
+    var enabled = S.settings.sounds_enabled !== false;
+    var rawVolume = Number(S.settings.sounds_volume);
+    var volume = isFinite(rawVolume) ? Math.max(0, Math.min(100, Math.round(rawVolume))) : 35;
+    if (window.BuntSounds) {
+      window.BuntSounds.setEnabled(enabled);
+      window.BuntSounds.setVolume(volume / 100);
+    }
+    var slider = document.getElementById('soundVolume');
+    var output = document.getElementById('soundVolumeValue');
+    if (slider && document.activeElement !== slider) slider.value = String(volume);
+    if (output) output.textContent = volume + '%';
+  }
+  window.__buntApplySoundSettings = applySoundSettings;
+
   function sync() {
     document.documentElement.classList.toggle('animations-disabled', S.settings.animations === false);
     $$('.sw[data-svc]').forEach(function (b) { b.setAttribute('aria-checked', String(!!S.on[b.dataset.svc])); });
@@ -771,6 +791,7 @@
     });
     $$('[data-bind]').forEach(function (el) { if (document.activeElement !== el) el.value = get(el.dataset.bind); });
     if (typeof window.__buntSetScrollSmoothness === 'function') window.__buntSetScrollSmoothness(S.settings.scroll_smoothness);
+    applySoundSettings();
   }
 
   function enhanceSelect(select) {
@@ -804,6 +825,29 @@
     menu.hidden = true;
     wrap.appendChild(menu);
 
+    var fillOptionContent = function (host, option) {
+      host.textContent = '';
+      var content = document.createElement('span');
+      content.className = 'ui-select-content';
+      if (option && option.dataset.flag) {
+        var flag = document.createElement('img');
+        flag.className = 'ui-select-flag';
+        flag.src = 'flags/' + option.dataset.flag + '.svg';
+        flag.alt = '';
+        flag.setAttribute('aria-hidden', 'true');
+        content.appendChild(flag);
+        var separator = document.createElement('span');
+        separator.className = 'ui-select-separator';
+        separator.textContent = '|';
+        separator.setAttribute('aria-hidden', 'true');
+        content.appendChild(separator);
+      }
+      var text = document.createElement('span');
+      text.textContent = option ? option.textContent : '';
+      content.appendChild(text);
+      host.appendChild(content);
+    };
+
     var setOpen = function (open, focusOption) {
       menu.hidden = !open;
       button.setAttribute('aria-expanded', String(open));
@@ -818,9 +862,10 @@
         var item = document.createElement('button');
         item.type = 'button';
         item.className = 'ui-select-option';
-        item.textContent = option.textContent;
+        fillOptionContent(item, option);
         item.dataset.value = option.value;
         item.dataset.index = String(index);
+        if (option.dataset.flag) item.dataset.flag = option.dataset.flag;
         item.setAttribute('role', 'option');
         item.setAttribute('aria-selected', String(option.selected));
         if (option.disabled) {
@@ -832,7 +877,7 @@
     };
     var syncLabel = function () {
       var option = select.options[select.selectedIndex];
-      label.textContent = option ? option.textContent : '';
+      fillOptionContent(label, option);
       rebuild();
       button.disabled = select.disabled;
     };
@@ -3209,6 +3254,9 @@
       if (d.sw === 'settings.animations' && !inTauri) {
         try { localStorage.setItem('bunt-ui-animations', String(S.settings.animations)); } catch (_) {}
       }
+      if (d.sw === 'settings.sounds_enabled' && !inTauri) {
+        try { localStorage.setItem('bunt-sounds-enabled', String(S.settings.sounds_enabled)); } catch (_) {}
+      }
       if (d.sw === 'settings.autostart_admin') {
         if (inTauri && S.admin === false) { S.settings.autostart_admin = !S.settings.autostart_admin; adminNeeded(); sync(); return; }
         if (S.settings.autostart_admin) S.settings.autostart = false;
@@ -3265,6 +3313,13 @@
       else { try { localStorage.setItem('bunt-scroll-smoothness', String(S.settings.scroll_smoothness)); } catch (_) {} }
       return;
     }
+    if (el.id === 'soundVolume') {
+      S.settings.sounds_volume = Math.max(0, Math.min(100, Math.round(Number(el.value) || 0)));
+      applySoundSettings();
+      if (inTauri) saveSettings();
+      else { try { localStorage.setItem('bunt-sounds-volume', String(S.settings.sounds_volume)); } catch (_) {} }
+      return;
+    }
     if (el.dataset && el.dataset.bind) {
       if (el.dataset.bind === 'settings.titlebar_style') { applyTitlebarStyle(el.value, true); renderAll(); return; }
       if (el.dataset.bind === 'settings.window_resolution') { applyWindowResolution(el.value, true); renderAll(); return; }
@@ -3294,6 +3349,11 @@
   });
   document.addEventListener('input', function (e) {
     var el = e.target;
+    if (el && el.id === 'soundVolume') {
+      S.settings.sounds_volume = Math.max(0, Math.min(100, Math.round(Number(el.value) || 0)));
+      applySoundSettings();
+      return;
+    }
     if (el && el.id === 'scrollSmoothness') {
       S.settings.scroll_smoothness = Math.max(1, Math.min(10, Math.round(Number(el.value) || 6)));
       if (typeof window.__buntSetScrollSmoothness === 'function') window.__buntSetScrollSmoothness(S.settings.scroll_smoothness);

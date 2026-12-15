@@ -39,6 +39,10 @@ pub struct Settings {
     pub window_height: u32,
     /// Плавность прокрутки от 1 (резче) до 10 (мягче).
     pub scroll_smoothness: u8,
+    /// Включены ли звуки интерфейса.
+    pub sounds_enabled: bool,
+    /// Громкость звуков интерфейса в процентах.
+    pub sounds_volume: u8,
 }
 
 impl Default for Settings {
@@ -55,6 +59,8 @@ impl Default for Settings {
             window_width: 1040,
             window_height: 550,
             scroll_smoothness: 6,
+            sounds_enabled: true,
+            sounds_volume: 35,
         }
     }
 }
@@ -325,6 +331,7 @@ pub async fn settings_set(
 ) -> Result<Settings, String> {
     let old = state.0.lock().unwrap().clone();
     let mut new = settings;
+    new.sounds_volume = new.sounds_volume.min(100);
     let mut error = None;
     if new.autostart_admin != old.autostart_admin {
         match apply_autostart_admin(new.autostart_admin) {
