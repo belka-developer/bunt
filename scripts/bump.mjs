@@ -39,7 +39,7 @@ const packageText = replaceRequired(
   packagePath,
 );
 
-const cargoLockPathPattern = /(^\[\[package\]\]\nname = \"bunt\"\nversion = \")[^\"]+(\")/m;
+const cargoLockPathPattern = /(^\[\[package\]\]\r?\nname = \"bunt\"\r?\nversion = \")[^\"]+(\")/m;
 const cargoLockText = replaceRequired(
   readFileSync(cargoLockPath, 'utf8'),
   cargoLockPathPattern,

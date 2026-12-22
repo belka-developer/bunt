@@ -11,7 +11,7 @@ const cargoToml = readFileSync(cargoTomlPath, 'utf8');
 const cargoTomlMatch = cargoToml.match(/^\[package\][\s\S]*?^version\s*=\s*"([^"]+)"/m);
 const packageVersion = JSON.parse(readFileSync(packagePath, 'utf8')).version;
 const cargoLock = readFileSync(cargoLockPath, 'utf8');
-const cargoLockMatch = cargoLock.match(/^\[\[package\]\]\nname = "bunt"\nversion = "([^"]+)"/m);
+const cargoLockMatch = cargoLock.match(/^\[\[package]]\r?\nname = "bunt"\r?\nversion = "([^"]+)"/m);
 const packageLock = JSON.parse(readFileSync(packageLockPath, 'utf8'));
 
 if (!cargoTomlMatch) {
