@@ -1,6 +1,6 @@
 [package]
 name = "bunt"
-version = "1.0.3"
+version = "1.0.4"
 description = "Бунт — единый центр сетевых инструментов"
 authors = ["belka-developer"]
 license = "GPL-3.0-or-later"
