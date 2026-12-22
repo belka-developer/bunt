@@ -942,7 +942,7 @@ fn info(with_adapter: bool) -> Info {
         running,
         dirty: !running && read_session().active,
         profiles: list_profiles(),
-        adapter: if with_adapter && cfg!(windows) {
+        adapter: if with_adapter && running && cfg!(windows) {
             adapter_now(&watch)
         } else {
             Adapter::default()

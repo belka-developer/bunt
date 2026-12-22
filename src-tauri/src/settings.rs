@@ -266,9 +266,13 @@ pub fn is_admin_sync() -> bool {
     #[cfg(windows)]
     {
         // Уровень целостности «High» (S-1-16-12288) есть только у запущенных от администратора
-        run_hidden("whoami", &["/groups"])
-            .map(|o| o.contains("S-1-16-12288"))
-            .unwrap_or(false)
+        // права процесса не меняются, пока он жив: спрашиваем один раз
+        static ADMIN: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        *ADMIN.get_or_init(|| {
+            run_hidden("whoami", &["/groups"])
+                .map(|o| o.contains("S-1-16-12288"))
+                .unwrap_or(false)
+        })
     }
     #[cfg(not(windows))]
     {

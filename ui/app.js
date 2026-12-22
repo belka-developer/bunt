@@ -3745,7 +3745,8 @@
           else if ((st.enabled || (st.config && st.config.autostart)) && st.token_set) adminReady.then(function () { realFptn(true, true); });
           else adminReady.then(function () { if (S.admin !== false) T.core.invoke('fptn_foreign').then(function (x) { if (x.procs.length) askFptnTakeOver(x); }).catch(function () {}); });
         }).catch(function () {});
-        setInterval(watchFptn, 15000);
+        var fTick = 0;
+        setInterval(function () { fTick++; if (S.page === 'fptn' || S.on.fptn || fTick % 4 === 0) watchFptn(); }, 15000);
       }
       loadDn();
       setTimeout(secAuto, 12000);
@@ -3763,7 +3764,7 @@
         }).catch(function () {});
         setInterval(vAutoSubs, 30 * 60 * 1000);
         var vTick = 0;
-        setInterval(function () { vTick++; if (S.page === 'vless' || S.on.vless || vTick % 3 === 0) watchVless(); }, 5000);
+        setInterval(function () { vTick++; if (S.page === 'vless' || S.on.vless || vTick % 12 === 0) watchVless(); }, 5000);
       }
       if (comp('proxy').cur) {
         T.core.invoke('proxy_status').then(function (st) {
@@ -3775,7 +3776,7 @@
           if (!st.running && !st.dirty && st.profiles && st.profiles.length) pAutoPing();
         }).catch(function () {});
         var pTick = 0;
-        setInterval(function () { pTick++; if (S.page === 'proxy' || S.on.proxy || pTick % 3 === 0) watchProxy(); }, 5000);
+        setInterval(function () { pTick++; if (S.page === 'proxy' || S.on.proxy || pTick % 12 === 0) watchProxy(); }, 5000);
       }
       if (comp('wg').cur) {
         T.core.invoke('wg_status').then(function (st) {
@@ -3786,7 +3787,7 @@
           else if (st.config && st.config.autoconnect && st.config.active) adminReady.then(function () { realWg(true, true); });
         }).catch(function () {});
         var wTick = 0;
-        setInterval(function () { wTick++; if (S.page === 'wg' || S.on.wg || wTick % 3 === 0) watchWg(); }, 5000);
+        setInterval(function () { wTick++; if (S.page === 'wg' || S.on.wg || wTick % 12 === 0) watchWg(); }, 5000);
       }
       if (comp('telegram').cur) {
         T.core.invoke('telegram_status').then(function (st) {
@@ -3897,4 +3898,12 @@
     target = Math.max(0, Math.min(max, target + e.deltaY));
     if (!raf) raf = requestAnimationFrame(step);
   }, { passive: false });
+})();
+
+/* Окно не в фокусе или свёрнуто: CSS-анимации стоят, чтобы не занимать процессор и видеокарту */
+(function () {
+  function sync() { document.documentElement.classList.toggle('in-background', document.hidden || !document.hasFocus()); }
+  window.addEventListener('blur', sync);
+  window.addEventListener('focus', sync);
+  document.addEventListener('visibilitychange', sync);
 })();

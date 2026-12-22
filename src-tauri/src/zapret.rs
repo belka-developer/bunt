@@ -375,25 +375,7 @@ fn list_winws() -> Vec<(u32, String)> {
 
 /// Запущенные процессы с этим именем (без .exe): (PID, путь к файлу).
 pub(crate) fn list_procs(name: &str) -> Vec<(u32, String)> {
-    #[cfg(windows)]
-    {
-        let script = format!("[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Process {name} -ErrorAction SilentlyContinue | ForEach-Object {{ \"$($_.Id)|$($_.Path)\" }}");
-        if let Ok(o) = Command::new("powershell")
-            .args(["-NoProfile", "-NonInteractive", "-Command", script.as_str()])
-            .creation_flags(CREATE_NO_WINDOW)
-            .output()
-        {
-            return String::from_utf8_lossy(&o.stdout)
-                .lines()
-                .filter_map(|l| {
-                    let (id, path) = l.trim().split_once('|')?;
-                    Some((id.parse().ok()?, path.to_string()))
-                })
-                .collect();
-        }
-    }
-    let _ = name;
-    Vec::new()
+    crate::procs::list(name)
 }
 
 fn norm(p: &str) -> String {

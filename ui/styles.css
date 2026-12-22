@@ -1027,3 +1027,6 @@ html.app-shell body.app.custom-titlebar .view { height: auto; }
 
 /* меню по правому клику на сервере */
 .ctx-menu { position: fixed; z-index: 1000; display: flex; flex-direction: column; min-width: 130px; padding: 4px; border-radius: 10px; background: #101823; border: 1px solid rgba(255, 255, 255, .14); box-shadow: 0 8px 24px rgba(0, 0, 0, .4); }
+
+/* окно в фоне */
+.in-background *, .in-background *::before, .in-background *::after { animation-play-state: paused !important; }

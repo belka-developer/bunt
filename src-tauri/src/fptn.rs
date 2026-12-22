@@ -960,7 +960,7 @@ fn info(with_adapter: bool) -> Info {
         servers,
         token_error,
         config,
-        adapter: if with_adapter && cfg!(windows) {
+        adapter: if with_adapter && run && cfg!(windows) {
             adapter_now()
         } else {
             Adapter::default()

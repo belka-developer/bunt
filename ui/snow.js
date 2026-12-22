@@ -37,6 +37,7 @@
   var blockPiles = new WeakMap(), blockPositions = new WeakMap(), blocks = [];
   var enabled = false, running = false, raf = 0, lastT = 0;
   var pos = null, pendX = 0, pendY = 0;
+  var FRAME_MS = 1000 / 30, BLOCKS_MS = 500, blocksAt = 0;
   var polling = !appWindow || !appWindow.onMoved;
   var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var snowSeasonActive = isSnowSeason(new Date());
@@ -283,7 +284,7 @@
     var scaleX = W ? width / W : 1, scaleY = H ? height / H : 1;
     W = width;
     H = height;
-    dpr = window.devicePixelRatio || 1;
+    dpr = 1;
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -368,7 +369,8 @@
     pendX = pendY = 0;
     var wx = dx / dt, wy = dy / dt;
     var margin = 12, wrapWidth = W + margin * 2;
-    findBlocks();
+    // обход страницы дорогой: не на каждом кадре, после прокрутки — сразу
+    if (time * 1000 - blocksAt > BLOCKS_MS) { blocksAt = time * 1000; findBlocks(); }
 
     for (var i = 0; i < flakes.length; i++) {
       var flake = flakes[i];
@@ -442,6 +444,7 @@
 
   function frame(now) {
     raf = requestAnimationFrame(frame);
+    if (now - lastT < FRAME_MS - 2) return;
     var dt = Math.min((now - lastT) / 1000, 0.05) || 0.016;
     lastT = now;
     if (polling) onWindowPos(window.screenX, window.screenY);
@@ -450,7 +453,7 @@
   }
 
   function start() {
-    if (running || !enabled || document.hidden) return;
+    if (running || !enabled || document.hidden || !document.hasFocus()) return;
     if (!sprite) refreshTheme();
     canvas.style.display = 'block';
     resize();
@@ -495,6 +498,9 @@
   }
 
   listenTauri();
+  window.addEventListener('blur', pause);
+  window.addEventListener('focus', start);
+  document.addEventListener('scroll', function () { blocksAt = 0; }, true);
   window.addEventListener('resize', function () { if (running) resize(); });
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) pause();

@@ -12,6 +12,7 @@ mod integrity;
 mod modules;
 mod operation_lock;
 mod process_tree;
+mod procs;
 mod proxy;
 mod settings;
 mod speedtest;
