@@ -1099,7 +1099,14 @@ pub async fn zapret_service_status() -> Result<ServiceStatus, String> {
         ServiceStatus {
             installed,
             running: installed && service_running(),
-            strategy: if installed { meta().get("service_strategy").and_then(|v| v.as_str()).map(String::from) } else { None },
+            strategy: if installed {
+                meta()
+                    .get("service_strategy")
+                    .and_then(|v| v.as_str())
+                    .map(String::from)
+            } else {
+                None
+            },
             foreign: zapret::foreign_service(),
         }
     })

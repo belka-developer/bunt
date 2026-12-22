@@ -730,7 +730,19 @@ pub async fn zapret_status(state: tauri::State<'_, Zapret>) -> Result<Status, St
         .and_then(|s| serde_json::from_str(&s).ok())
         .unwrap_or_default();
     let get = |k: &str| last.get(k).and_then(|v| v.as_str()).map(String::from);
-    Ok(Status { running, enabled: last.get("enabled").and_then(|v| v.as_bool()).unwrap_or(false), strategy: get("strategy"), game: get("game"), ipset: get("ipset"), game_tcp: get("game_tcp"), game_udp: get("game_udp"), service })
+    Ok(Status {
+        running,
+        enabled: last
+            .get("enabled")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false),
+        strategy: get("strategy"),
+        game: get("game"),
+        ipset: get("ipset"),
+        game_tcp: get("game_tcp"),
+        game_udp: get("game_udp"),
+        service,
+    })
 }
 
 #[derive(serde::Serialize)]
@@ -744,7 +756,11 @@ pub struct Foreign {
 /// Запущен ли запрет не из Бунта: служба zapret или winws.exe из другой папки.
 #[tauri::command]
 pub async fn zapret_foreign() -> Result<Foreign, String> {
-    crate::blocking(|| Foreign { service: foreign_service(), procs: foreign_winws() }).await
+    crate::blocking(|| Foreign {
+        service: foreign_service(),
+        procs: foreign_winws(),
+    })
+    .await
 }
 
 /// Останавливает чужой запрет: службу zapret (с удалением, чтобы не вернулась после перезагрузки),
@@ -1152,7 +1168,11 @@ fn scan_path() -> Result<PathBuf, String> {
 
 #[tauri::command]
 pub async fn zapret_scan_get() -> ScanCfg {
-    scan_path().ok().and_then(|p| fs::read_to_string(p).ok()).and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+    scan_path()
+        .ok()
+        .and_then(|p| fs::read_to_string(p).ok())
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .unwrap_or_default()
 }
 
 /// Сохраняет то, что передано: интервал в часах (не больше 30 суток) и/или время последней проверки.

@@ -14,7 +14,7 @@
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
-    net::{Ipv4Addr, TcpStream, ToSocketAddrs},
+    net::Ipv4Addr,
     path::PathBuf,
     process::{Child, Command, Stdio},
     sync::Mutex,
@@ -972,11 +972,18 @@ fn info(with_adapter: bool) -> Info {
 /// `None`, если сервер не ответил за 2,5 секунды.
 pub(crate) async fn tcp_ping(host: &str, port: u16) -> Option<u32> {
     const LIMIT: Duration = Duration::from_millis(2500);
-    let addr = tokio::time::timeout(LIMIT, tokio::net::lookup_host((host, port))).await.ok()?.ok()?.next()?;
+    let addr = tokio::time::timeout(LIMIT, tokio::net::lookup_host((host, port)))
+        .await
+        .ok()?
+        .ok()?
+        .next()?;
     let mut best: Option<u32> = None;
     for _ in 0..2 {
         let t = Instant::now();
-        if matches!(tokio::time::timeout(LIMIT, tokio::net::TcpStream::connect(addr)).await, Ok(Ok(_))) {
+        if matches!(
+            tokio::time::timeout(LIMIT, tokio::net::TcpStream::connect(addr)).await,
+            Ok(Ok(_))
+        ) {
             let ms = t.elapsed().as_millis().max(1) as u32;
             best = Some(best.map_or(ms, |b| b.min(ms)));
         } else if best.is_none() {
@@ -991,7 +998,10 @@ pub(crate) async fn tcp_ping(host: &str, port: u16) -> Option<u32> {
 pub async fn fptn_ping(name: String) -> Result<Option<u32>, String> {
     let (host, port) = crate::blocking(move || {
         let servers = parse_token(&load_config().token)?;
-        let s = servers.iter().find(|s| s.name == name).ok_or("такого сервера нет в токене")?;
+        let s = servers
+            .iter()
+            .find(|s| s.name == name)
+            .ok_or("такого сервера нет в токене")?;
         Ok::<_, String>((s.host.clone(), s.port))
     })
     .await??;
