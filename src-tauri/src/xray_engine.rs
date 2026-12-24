@@ -1372,21 +1372,22 @@ fn connect_blocking(id: &str) -> Result<(), String> {
     }
 
     fs::create_dir_all(data_dir()?).map_err(|e| e.to_string())?;
-    let logf = fs::File::create(file("xray.log")?).map_err(|e| e.to_string())?;
-    let errf = logf.try_clone().map_err(|e| e.to_string())?;
+    let log_capture = crate::bounded_log::Capture::new(&file("xray.log")?, 4 * 1024 * 1024)
+        .map_err(|e| e.to_string())?;
     let mut cmd = Command::new(&exe);
     cmd.args(["run", "-config"])
         .arg(&conf)
         .current_dir(&dir)
         .env("XRAY_LOCATION_ASSET", &dir)
         .stdin(Stdio::null())
-        .stdout(Stdio::from(logf))
-        .stderr(Stdio::from(errf));
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
     #[cfg(windows)]
     cmd.creation_flags(CREATE_NO_WINDOW);
-    let child = cmd
+    let mut child = cmd
         .spawn()
         .map_err(|e| fail(format!("Не удалось запустить Xray: {e}")))?;
+    log_capture.attach(&mut child);
     *CHILD.lock().unwrap() = Some(child);
 
     let started = Instant::now();
@@ -1398,6 +1399,8 @@ fn connect_blocking(id: &str) -> Result<(), String> {
             matches!(g.as_mut().map(|c| c.try_wait()), Some(Ok(Some(_))))
         };
         if exited {
+            stop_process();
+            log_capture.finish();
             let log = fs::read_to_string(file("xray.log")?).unwrap_or_default();
             let why = last_error(&log);
             return Err(fail(if why.is_empty() {
@@ -1421,6 +1424,8 @@ fn connect_blocking(id: &str) -> Result<(), String> {
         }
     }
     if !ready {
+        stop_process();
+        log_capture.finish();
         let log = fs::read_to_string(file("xray.log")?).unwrap_or_default();
         let why = last_error(&log);
         return Err(fail(format!(
@@ -1435,6 +1440,8 @@ fn connect_blocking(id: &str) -> Result<(), String> {
     // Ядро могло упасть сразу после старта (нет wintun.dll, нет прав на адаптер)
     std::thread::sleep(Duration::from_millis(1200));
     if !running() {
+        stop_process();
+        log_capture.finish();
         let log = fs::read_to_string(file("xray.log")?).unwrap_or_default();
         let why = last_error(&log);
         return Err(fail(if why.is_empty() {
@@ -1826,7 +1833,7 @@ pub async fn cmd_vless_log() -> Result<String, String> {
             .unwrap_or_default();
         let core = file("xray.log")
             .ok()
-            .and_then(|p| fs::read_to_string(p).ok())
+            .and_then(|p| crate::file_tail::read_tail(&p, 512 * 1024).ok())
             .unwrap_or_default();
         Ok(format!(
             "{}\n\n— ядро Xray —\n{}",
@@ -1977,16 +1984,25 @@ pub(crate) fn parse_meta(get: impl Fn(&str) -> Option<String>) -> SubMeta {
 }
 
 async fn fetch_sub_as(url: &str, agent: Option<&str>) -> Result<(String, SubMeta), String> {
+    const MAX_SUB_BYTES: usize = 4 * 1024 * 1024;
+    const SUB_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
     let mut req = crate::modules::client()?.get(url).header("Accept", "*/*");
     if let Some(ua) = agent {
         req = req.header("User-Agent", ua);
     }
+    req = req.timeout(SUB_TIMEOUT);
     let resp = req
         .send()
         .await
         .map_err(|e| format!("Не удалось скачать подписку: {e}"))?;
     if !resp.status().is_success() {
         return Err(format!("Подписка: сервер ответил {}", resp.status()));
+    }
+    if resp
+        .content_length()
+        .is_some_and(|length| length > MAX_SUB_BYTES as u64)
+    {
+        return Err("Подписка слишком большая.".into());
     }
     let mut meta = parse_meta(|name| {
         resp.headers()
@@ -2008,12 +2024,21 @@ async fn fetch_sub_as(url: &str, agent: Option<&str>) -> Result<(String, SubMeta
     seen.sort();
     seen.dedup();
     meta.seen = seen.join(", ");
-    let bytes = resp
-        .bytes()
+    let mut resp = resp;
+    let mut bytes = Vec::with_capacity(
+        resp.content_length()
+            .unwrap_or(0)
+            .min(MAX_SUB_BYTES as u64) as usize,
+    );
+    while let Some(chunk) = resp
+        .chunk()
         .await
-        .map_err(|e| format!("Обрыв загрузки подписки: {e}"))?;
-    if bytes.len() > 4 * 1024 * 1024 {
-        return Err("Подписка слишком большая.".into());
+        .map_err(|e| format!("Обрыв загрузки подписки: {e}"))?
+    {
+        if chunk.len() > MAX_SUB_BYTES - bytes.len() {
+            return Err("Подписка слишком большая.".into());
+        }
+        bytes.extend_from_slice(&chunk);
     }
     Ok((String::from_utf8_lossy(&bytes).to_string(), meta))
 }

@@ -30,6 +30,21 @@
   /* внутри Tauri доступны настоящие команды, в обычном браузере остаётся макет */
   var T = window.__TAURI__;
   var inTauri = !!(T && T.core && T.core.invoke);
+  var perfOn = false;
+  try { perfOn = localStorage.getItem('bunt-perf') === '1'; } catch (_) {}
+  if (inTauri) {
+    var rawInvoke = T.core.invoke;
+    try {
+      T.core.invoke = function (command) {
+        if (!perfOn) return rawInvoke.apply(this, arguments);
+        var started = performance.now();
+        var result = rawInvoke.apply(this, arguments);
+        return Promise.resolve(result).finally(function () {
+          console.debug('[Bunt perf] invoke ' + command + ': ' + (performance.now() - started).toFixed(1) + ' ms');
+        });
+      };
+    } catch (_) {}
+  }
   var appWindow = inTauri && T.window && T.window.getCurrentWindow ? T.window.getCurrentWindow() : null;
   var appMode = inTauri || /[?&]app\b/.test(location.search);
   if (appMode) {
@@ -78,8 +93,8 @@
     var s = collapseSettings();
     return {
       mode: COLLAPSE_MODES[s.collapse_mode] ? s.collapse_mode : 'expanded',
-      clickHeader: s.collapse_click_header !== false,
-      toggle: s.collapse_toggle !== false,
+      clickHeader: s.collapse_click_header === true,
+      toggle: s.collapse_toggle === true,
       motion: Object.prototype.hasOwnProperty.call(COLLAPSE_MOTIONS, s.collapse_animation) ? s.collapse_animation : 'smooth'
     };
   }
@@ -431,7 +446,7 @@
       { g: 'Автозапуск и система', t: 'Файл hosts', st: 'ok', note: 'Нет записей, которые перенаправляют Discord, YouTube, Telegram или GitHub.' },
       { g: 'Автозапуск и система', t: 'Сам Бунт', st: 'info', note: 'Бунт не подписан цифровой подписью, это нормально для программы с открытым кодом.' }
     ] },
-    settings: { autostart: true, autostart_admin: false, tray: true, notify: true, autoupdate: true, animations: true, collapse_mode: 'expanded', collapse_animation: 'smooth', collapse_click_header: true, collapse_toggle: true, titlebar_style: 'custom', window_resolution: 'x4', window_width: 1180, window_height: 780 }
+    settings: { autostart: true, autostart_admin: false, tray: true, notify: true, autoupdate: true, animations: true, collapse_mode: 'expanded', collapse_animation: 'smooth', collapse_click_header: false, collapse_toggle: false, titlebar_style: 'custom', window_resolution: 'x4', window_width: 1180, window_height: 780 }
   };
   var sidePillTimer = null;
   var sidePillDismissed = false;
@@ -443,8 +458,10 @@
       if (COLLAPSE_MODES[collapseMode]) S.settings.collapse_mode = collapseMode;
       var collapseMotion = localStorage.getItem('bunt-ui-collapse-animation');
       if (Object.prototype.hasOwnProperty.call(COLLAPSE_MOTIONS, collapseMotion)) S.settings.collapse_animation = collapseMotion;
-      if (localStorage.getItem('bunt-ui-collapse-click') === 'false') S.settings.collapse_click_header = false;
-      if (localStorage.getItem('bunt-ui-collapse-toggle') === 'false') S.settings.collapse_toggle = false;
+      var collapseClick = localStorage.getItem('bunt-ui-collapse-click');
+      if (collapseClick !== null) S.settings.collapse_click_header = collapseClick !== 'false';
+      var collapseToggle = localStorage.getItem('bunt-ui-collapse-toggle');
+      if (collapseToggle !== null) S.settings.collapse_toggle = collapseToggle !== 'false';
     } catch (_) {}
     applyCollapsePrefs(false);
   }
@@ -1179,9 +1196,11 @@
   }
 
   function renderAll() {
+    var perfStarted = perfOn ? performance.now() : 0;
     renderSide(); renderModulesNav(); renderCards(); renderTray(); renderHeads(); renderLog();
     renderInstall(); renderDiscord(); renderTelegram(); renderFptn(); renderWg(); renderDn(); renderVless(); renderProxy();
     renderVersions(); renderNotes(); renderSecurity(); renderAdmin(); sync(); enhanceSelects(); syncTray(); renderSpeedTest();
+    if (perfOn) console.debug('[Bunt perf] renderAll: ' + (performance.now() - perfStarted).toFixed(1) + ' ms');
   }
 
   function renderSpeedTest() {
@@ -1835,13 +1854,15 @@
     if (!inTauri || !installed('fptn') || S.fptn.busy) return;
     T.core.invoke('fptn_status').then(function (st) {
       var was = S.on.fptn;
+      var before = JSON.stringify([S.fc, S.fptn.tokenSet, S.fptn.hint, S.fptn.servers, S.fptn.tokenError, S.fptn.adapter, S.fptn.dirty, S.on.fptn]);
       applyF(st);
+      var changed = before !== JSON.stringify([S.fc, S.fptn.tokenSet, S.fptn.hint, S.fptn.servers, S.fptn.tokenError, S.fptn.adapter, S.fptn.dirty, S.on.fptn]);
       if (was && !st.running) addLog({ svc: 'FPTN', m: 'Клиент FPTN завершился.' });
       if (st.dirty && S.admin !== false) {
         S.fptn.busy = true;
         T.core.invoke('fptn_repair').then(function (d) { applyF(d.info); S.fptn.repairMsg = d.message; addLog({ svc: 'FPTN', m: 'Бунт восстановил сеть после сбоя. ' + d.message, ok: true }); toast('Сеть после FPTN восстановлена'); })
           .catch(function () {}).then(function () { S.fptn.busy = false; renderAll(); });
-      } else renderAll();
+      } else if (changed) { renderFptn(); renderCards(); renderSide(); renderModulesNav(); }
     }).catch(function () {});
   }
   function flagHtml(code) {
@@ -2085,13 +2106,15 @@
     if (!inTauri || !installed('wg') || S.w.busy) return;
     T.core.invoke('wg_status').then(function (st) {
       var was = S.w.running;
+      var before = JSON.stringify([S.w.profiles, S.w.config, S.w.running, S.w.tunnel, S.w.dirty, S.w.adapter, S.w.stats]);
       applyW(st);
+      var changed = before !== JSON.stringify([S.w.profiles, S.w.config, S.w.running, S.w.tunnel, S.w.dirty, S.w.adapter, S.w.stats]);
       if (was && !st.running) addLog({ svc: SVC.wg.name, m: 'Туннель остановился.' });
       if (st.dirty && S.admin !== false) {
         S.w.busy = true;
         T.core.invoke('wg_repair').then(function (d) { applyW(d.info); S.w.repairMsg = d.message; addLog({ svc: SVC.wg.name, m: 'Бунт восстановил сеть после сбоя. ' + d.message, ok: true }); toast('Сеть после туннеля восстановлена'); })
           .catch(function () {}).then(function () { S.w.busy = false; renderAll(); });
-      } else renderAll();
+      } else if (changed) { renderWg(); renderCards(); renderSide(); renderModulesNav(); }
     }).catch(function () {});
   }
   function renderWg() {

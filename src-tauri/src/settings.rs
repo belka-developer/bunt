@@ -58,8 +58,8 @@ impl Default for Settings {
             animations: true,
             collapse_mode: "expanded".into(),
             collapse_animation: "smooth".into(),
-            collapse_click_header: true,
-            collapse_toggle: true,
+            collapse_click_header: false,
+            collapse_toggle: false,
             titlebar_style: "custom".into(),
             window_resolution: "x4".into(),
             window_width: 1180,
@@ -556,7 +556,7 @@ mod tests {
             .normalized();
         assert_eq!(s.collapse_mode, "expanded");
         assert_eq!(s.collapse_animation, "smooth");
-        assert!(s.collapse_click_header && s.collapse_toggle && !s.animations);
+        assert!(!s.collapse_click_header && !s.collapse_toggle && !s.animations);
     }
 
     #[test]

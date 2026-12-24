@@ -623,8 +623,13 @@ pub(crate) async fn ensure_runtime(app: &AppHandle) -> Result<(), String> {
             .await
             .map_err(|e| format!("Python: {e}"))?;
         let zip_path = rt.join("python-embed.zip");
-        fs::write(&zip_path, &zip).map_err(|e| e.to_string())?;
-        crate::modules::extract_zip(&zip_path, &rt, runtime_limits)?;
+        let extract_path = zip_path.clone();
+        let extract_dir = rt.clone();
+        crate::blocking(move || {
+            fs::write(&extract_path, &zip).map_err(|e| e.to_string())?;
+            crate::modules::extract_zip(&extract_path, &extract_dir, runtime_limits)
+        })
+        .await??;
         let _ = fs::remove_file(&zip_path);
         write_pth(None)?;
         crate::modules::progress(app, "telegram", 40, 100, "Скачиваем pip");
@@ -861,11 +866,14 @@ pub async fn telegram_restart() -> Result<Info, String> {
 #[tauri::command]
 pub async fn telegram_log(lines: Option<usize>) -> Result<String, String> {
     let path = data_dir()?.join("proxy.log");
-    let text = fs::read_to_string(&path)
-        .map_err(|_| "Лога пока нет. Он появится после первого запуска прокси.".to_string())?;
-    let n = lines.unwrap_or(200).clamp(10, 1000);
-    let all: Vec<&str> = text.lines().collect();
-    Ok(all[all.len().saturating_sub(n)..].join("\n"))
+    crate::blocking(move || {
+        let text = crate::file_tail::read_tail(&path, 2 * 1024 * 1024)
+            .map_err(|_| "Лога пока нет. Он появится после первого запуска прокси.".to_string())?;
+        let n = lines.unwrap_or(200).clamp(10, 1000);
+        let all: Vec<&str> = text.lines().collect();
+        Ok(all[all.len().saturating_sub(n)..].join("\n"))
+    })
+    .await?
 }
 
 #[derive(Serialize, Debug, PartialEq)]
@@ -939,7 +947,10 @@ pub async fn telegram_stats() -> Option<Stats> {
             });
         }
     }
-    let text = fs::read_to_string(data_dir().ok()?.join("proxy.log")).ok()?;
+    let path = data_dir().ok()?.join("proxy.log");
+    let text = crate::blocking(move || crate::file_tail::read_tail(&path, 2 * 1024 * 1024).ok())
+        .await
+        .ok()??;
     text.lines().rev().take(400).find_map(parse_stats)
 }
 

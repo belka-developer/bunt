@@ -623,8 +623,8 @@ fn strip_ansi(s: &str) -> String {
 fn read_log() -> String {
     log_file()
         .ok()
-        .and_then(|p| fs::read(p).ok())
-        .map(|b| strip_ansi(&String::from_utf8_lossy(&b)))
+        .and_then(|p| crate::file_tail::read_tail(&p, 512 * 1024).ok())
+        .map(|text| strip_ansi(&text))
         .unwrap_or_default()
 }
 
@@ -760,20 +760,21 @@ fn connect_blocking() -> Result<(), String> {
     };
     write_session(&sess);
     fs::create_dir_all(data_dir()?).map_err(|e| e.to_string())?;
-    let logf = fs::File::create(log_file()?).map_err(|e| e.to_string())?;
-    let errf = logf.try_clone().map_err(|e| e.to_string())?;
+    let log_capture = crate::bounded_log::Capture::new(&log_file()?, 4 * 1024 * 1024)
+        .map_err(|e| e.to_string())?;
     let gw = pr.as_ref().map(|p| (p.gateway.as_str(), p.alias.as_str()));
     let mut cmd = Command::new(&exe);
     cmd.args(build_args(&cfg, gw))
         .current_dir(&dir)
         .stdin(Stdio::null())
-        .stdout(Stdio::from(logf))
-        .stderr(Stdio::from(errf));
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
     #[cfg(windows)]
     cmd.creation_flags(CREATE_NO_WINDOW);
-    let child = cmd
+    let mut child = cmd
         .spawn()
         .map_err(|e| format!("Не удалось запустить FPTN: {e}"))?;
+    log_capture.attach(&mut child);
     *CHILD.lock().unwrap() = Some(child);
 
     for _ in 0..80 {
@@ -782,10 +783,11 @@ fn connect_blocking() -> Result<(), String> {
             let mut g = CHILD.lock().unwrap();
             matches!(g.as_mut().map(|c| c.try_wait()), Some(Ok(Some(_))))
         };
-        let log = read_log();
         if exited {
-            let why = last_error(&log);
             stop_process_locked();
+            log_capture.finish();
+            let log = read_log();
+            let why = last_error(&log);
             let _ = repair(cfg.remove_adapter);
             return Err(if why.is_empty() {
                 "FPTN завершился сразу после запуска. Подробности в логе.".into()
@@ -793,12 +795,14 @@ fn connect_blocking() -> Result<(), String> {
                 format!("FPTN завершился: {why}")
             });
         }
+        let log = read_log();
         if log.contains(READY_MARK) {
             std::thread::sleep(Duration::from_millis(1200));
             return Ok(());
         }
     }
     stop_process_locked();
+    log_capture.finish();
     let _ = repair(cfg.remove_adapter);
     Err("FPTN не подключился за 40 секунд. Сеть возвращена в исходное состояние, подробности в логе.".into())
 }

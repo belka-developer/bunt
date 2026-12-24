@@ -840,14 +840,14 @@
                     <select class="field" id="themeSelect" style="width:170px" aria-label="Тема интерфейса"><option value="dark">Тёмная</option><option value="light">Светлая</option></select></div>
                   <div class="row"><span class="lbl">Язык интерфейса</span>
                     <select class="field" style="width:170px" aria-label="Язык интерфейса"><option>Русский</option><option disabled>English (скоро)</option></select></div>
+                </div>
+                <div class="panel" id="developerSettings" hidden>
+                  <h3>Для разработчиков</h3>
                   <div class="panel-sub">Сворачивание блоков</div>
                   <div class="row"><div class="lbl">Блоки при открытии<small>«Запоминать» сохраняет, какие блоки вы свернули, и восстанавливает их при следующем запуске.</small></div><select class="field" id="collapseMode" data-bind="settings.collapse_mode" style="width:170px" aria-label="Блоки при открытии"><option value="expanded">Развёрнуты</option><option value="collapsed">Свёрнуты</option><option value="remember">Запоминать</option></select></div>
                   <div class="row"><div class="lbl">Щелчок по заголовку сворачивает блок<small>Стрелка справа от заголовка работает всегда, если её показывать.</small></div><button class="sw" role="switch" data-sw="settings.collapse_click_header" aria-label="Щелчок по заголовку сворачивает блок"></button></div>
                   <div class="row"><div class="lbl">Показывать стрелку сворачивания<small>Кнопка справа от заголовка каждого блока.</small></div><button class="sw" role="switch" data-sw="settings.collapse_toggle" aria-label="Показывать стрелку сворачивания"></button></div>
                   <div class="row"><div class="lbl">Анимация сворачивания<small>Плавная — с мягкой остановкой и появлением содержимого. Выключается вместе с анимациями интерфейса и при системной настройке «Уменьшить движение».</small></div><select class="field" id="collapseAnimation" data-bind="settings.collapse_animation" style="width:170px" aria-label="Анимация сворачивания"><option value="smooth">Плавная</option><option value="fast">Быстрая</option><option value="off">Без анимации</option></select></div>
-                </div>
-                <div class="panel" id="developerSettings" hidden>
-                  <h3>Для разработчиков</h3>
                   <div class="row"><div class="lbl">Снег<small>Снежинки реагируют на перемещение окна.</small></div><button class="sw" id="snowSwitch" role="switch" aria-checked="false" aria-label="Снег"></button></div>
                   <div class="row"><div class="lbl">Новогодняя ёлка<small>Можно принудительно включить или выключить ёлку независимо от даты.</small></div><button class="sw" id="treeSwitch" role="switch" aria-checked="false" aria-label="Новогодняя ёлка"></button></div>
                   <div class="row tree-stage-row">

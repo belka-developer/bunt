@@ -1,6 +1,7 @@
 //! Список процессов напрямую через Windows API: раньше на каждый опрос запускался PowerShell.
 
 /// Подходит ли имя exe под шаблон в духе Get-Process: «winws,winws2», «vc_redist*».
+#[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) fn matches(exe: &str, pattern: &str) -> bool {
     let exe = exe.to_lowercase();
     let name = exe.strip_suffix(".exe").unwrap_or(&exe);

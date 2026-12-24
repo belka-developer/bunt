@@ -5,7 +5,9 @@
 //! Запуск запретов (winws), служба и компоненты появятся позже.
 
 mod atomic_file;
+mod bounded_log;
 mod dns;
+mod file_tail;
 mod fptn;
 mod geo;
 mod integrity;

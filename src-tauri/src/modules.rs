@@ -318,13 +318,18 @@ fn cache(
     C.get_or_init(Default::default)
 }
 
+const RELEASE_CACHE_TTL: std::time::Duration = std::time::Duration::from_secs(600);
+const RELEASE_CACHE_MAX_ENTRIES: usize = 128;
+
 /// Релиз через API GitHub. Ответы кэшируются на 10 минут: лимит API без входа всего 60 запросов в час на адрес,
 /// а Бунт спрашивает один и тот же релиз для версии, описания и проверок. Если лимит исчерпан (403),
 /// тег берётся с обычной страницы релиза, а файлы качаются по прямой ссылке, это лимитом не считается.
 async fn fetch_release_url(owner: &str, repo: &str, tag: Option<&str>) -> Result<Release, String> {
     let key = format!("{owner}/{repo}/{}", tag.unwrap_or("latest"));
-    if let Some((at, rel)) = cache().lock().unwrap().get(&key) {
-        if at.elapsed() < std::time::Duration::from_secs(600) {
+    {
+        let mut entries = cache().lock().unwrap();
+        entries.retain(|_, (at, _)| at.elapsed() < RELEASE_CACHE_TTL);
+        if let Some((_, rel)) = entries.get(&key) {
             return Ok(rel.clone());
         }
     }
@@ -356,10 +361,20 @@ async fn fetch_release_url(owner: &str, repo: &str, tag: Option<&str>) -> Result
     } else {
         return Err(format!("GitHub ответил: {status}"));
     };
-    cache()
-        .lock()
-        .unwrap()
-        .insert(key, (std::time::Instant::now(), rel.clone()));
+    {
+        let mut entries = cache().lock().unwrap();
+        entries.retain(|_, (at, _)| at.elapsed() < RELEASE_CACHE_TTL);
+        if !entries.contains_key(&key) && entries.len() >= RELEASE_CACHE_MAX_ENTRIES {
+            if let Some(oldest) = entries
+                .iter()
+                .min_by_key(|(_, (at, _))| *at)
+                .map(|(key, _)| key.clone())
+            {
+                entries.remove(&oldest);
+            }
+        }
+        entries.insert(key, (std::time::Instant::now(), rel.clone()));
+    }
     Ok(rel)
 }
 
@@ -597,7 +612,8 @@ pub async fn install_component(
             progress(&app, "telegram", 97, 100, "Записываем файлы");
         }
         // Пользовательские списки исключены из манифеста, поэтому его можно посчитать до блокировки.
-        let _ = crate::integrity::write_manifest(&root_dir);
+        let manifest_dir = root_dir.clone();
+        let _ = crate::blocking(move || crate::integrity::write_manifest(&manifest_dir)).await;
         let promote = || {
             // Свои списки читаем в критической секции, чтобы не перезаписать изменения параллельной установки
             let previous = read_state(&root).get(&id).map(|v| root.join(&id).join(v));
@@ -795,18 +811,20 @@ async fn download_and_extract(
     }
 
     let unpacked = staging.join("unpacked");
-    extract_zip(&zip_path, &unpacked, limits)?;
-
-    // Если всё лежит в одной вложенной папке (так делает zipball), поднимаем её содержимое.
-    let entries: Vec<_> = fs::read_dir(&unpacked)
-        .map_err(|e| e.to_string())?
-        .flatten()
-        .collect();
-    Ok(if entries.len() == 1 && entries[0].path().is_dir() {
-        entries[0].path()
-    } else {
-        unpacked
+    crate::blocking(move || {
+        extract_zip(&zip_path, &unpacked, limits)?;
+        // Если всё лежит в одной вложенной папке (так делает zipball), поднимаем её содержимое.
+        let entries: Vec<_> = fs::read_dir(&unpacked)
+            .map_err(|e| e.to_string())?
+            .flatten()
+            .collect();
+        Ok(if entries.len() == 1 && entries[0].path().is_dir() {
+            entries[0].path()
+        } else {
+            unpacked
+        })
     })
+    .await?
 }
 
 pub(crate) fn extract_zip(
@@ -1344,7 +1362,8 @@ async fn install_wg(
             return Err("После распаковки не нашёлся amneziawg.exe".into());
         }
         progress(app, "wg", 95, 100, "Записываем хеши файлов");
-        let _ = crate::integrity::write_manifest(&deploy);
+        let manifest_dir = deploy.clone();
+        let _ = crate::blocking(move || crate::integrity::write_manifest(&manifest_dir)).await;
         progress(app, "wg", 97, 100, "Останавливаем туннель");
         let root_path = root.to_path_buf();
         let target_path = target.to_path_buf();
@@ -1444,9 +1463,13 @@ async fn install_xray(
         }
         progress(app, id, 58, 100, "Распаковываем ядро");
         let unpacked = staging.join("xray");
-        extract_zip(&zip, &unpacked, archive_limits(id))?;
-        let src =
-            find_file_dir(&unpacked, crate::vless::EXE).ok_or("В архиве не нашёлся xray.exe")?;
+        let limits = archive_limits(id);
+        let src = crate::blocking(move || {
+            extract_zip(&zip, &unpacked, limits)?;
+            find_file_dir(&unpacked, crate::vless::EXE)
+                .ok_or_else(|| "В архиве не нашёлся xray.exe".to_string())
+        })
+        .await??;
 
         // wintun.dll нужен только для режима TUN: если скачать не вышло, пробуем взять его у клиента AmneziaWG
         progress(app, id, 62, 100, "Скачиваем драйвер wintun");
@@ -1477,7 +1500,8 @@ async fn install_xray(
             return Err("После распаковки не нашёлся xray.exe".into());
         }
         progress(app, id, 95, 100, "Записываем хеши файлов");
-        let _ = crate::integrity::write_manifest(&deploy);
+        let manifest_dir = deploy.clone();
+        let _ = crate::blocking(move || crate::integrity::write_manifest(&manifest_dir)).await;
         progress(
             app,
             id,
@@ -1545,7 +1569,9 @@ async fn download_wintun(app: &AppHandle, id: &str, staging: &Path) -> Result<Pa
     )
     .await?;
     let out = staging.join("wintun");
-    extract_zip(&zip, &out, limits)?;
+    let zip_for_extract = zip.clone();
+    let out_for_extract = out.clone();
+    crate::blocking(move || extract_zip(&zip_for_extract, &out_for_extract, limits)).await??;
     let arch = match std::env::consts::ARCH {
         "aarch64" => "arm64",
         "x86" => "x86",
