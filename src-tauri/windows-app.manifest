@@ -3,7 +3,6 @@
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security>
       <requestedPrivileges>
-        <!-- Бунт стартует без прав администратора (чтобы работал автозапуск) и сам предлагает их дать. Запрет и установка компонентов требуют администратора. -->
         <requestedExecutionLevel level="asInvoker" uiAccess="false"/>
       </requestedPrivileges>
     </security>

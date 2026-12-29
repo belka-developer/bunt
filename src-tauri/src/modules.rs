@@ -18,9 +18,10 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicU64, Ordering},
-        Mutex,
+        Arc, Mutex,
     },
 };
+use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
 
 static STAGING_SEQUENCE: AtomicU64 = AtomicU64::new(0);
@@ -238,6 +239,10 @@ fn write_state(root: &Path, state: &State) -> Result<(), String> {
 pub(crate) struct Release {
     pub(crate) tag_name: String,
     #[serde(default)]
+    draft: bool,
+    #[serde(default)]
+    prerelease: bool,
+    #[serde(default)]
     body: Option<String>,
     #[serde(default)]
     html_url: Option<String>,
@@ -399,6 +404,8 @@ async fn fallback_release(owner: &str, repo: &str, tag: Option<&str>) -> Result<
         }
     };
     Ok(Release {
+        draft: false,
+        prerelease: false,
         zipball_url: Some(archive_url(owner, repo, &tag)),
         html_url: Some(format!(
             "https://github.com/{owner}/{repo}/releases/tag/{tag}"
@@ -481,11 +488,89 @@ fn safe_dir_name(v: &str) -> Result<String, String> {
     if !v.is_empty()
         && v.chars()
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
-        && v != ".."
+        && !v.ends_with('.')
     {
         Ok(v.to_string())
     } else {
         Err(format!("Странная версия в релизе: {v}"))
+    }
+}
+
+#[derive(Serialize)]
+pub struct ZapretVersion {
+    version: String,
+    prerelease: bool,
+    published: Option<String>,
+}
+
+// До 1.3.0 у Flowseal ещё не было стратегий general*.bat.
+fn zapret_version(rel: &Release) -> Option<String> {
+    let version = safe_dir_name(&clean_version(&rel.tag_name)).ok()?;
+    let mut parts = version.split('.');
+    let major = parts.next()?.parse::<u32>().ok()?;
+    let minor = parts.next()?.parse::<u32>().ok()?;
+    (!rel.draft && (major, minor) >= (1, 3)).then_some(version)
+}
+
+// Один список для выбора и установки. Из интерфейса принимаем только номер версии,
+// сам тег, адрес архива и хеш берём из одного и того же ответа GitHub.
+async fn zapret_catalog() -> Result<Arc<Vec<Release>>, String> {
+    static CATALOG: Mutex<Option<(Instant, Arc<Vec<Release>>)>> = Mutex::new(None);
+    if let Some((at, releases)) = CATALOG.lock().unwrap().as_ref() {
+        if at.elapsed() < RELEASE_CACHE_TTL {
+            return Ok(Arc::clone(releases));
+        }
+    }
+    let (owner, repo) = source("discord")?;
+    let client = client()?;
+    let mut releases = Vec::new();
+    for page in 1.. {
+        let resp = client
+            .get(format!("https://api.github.com/repos/{owner}/{repo}/releases?per_page=100&page={page}"))
+            .header("Accept", "application/vnd.github+json")
+            .timeout(Duration::from_secs(20))
+            .send().await.map_err(|e| format!("Нет связи с GitHub: {e}"))?;
+        if !resp.status().is_success() {
+            return Err(format!("Не удалось получить список версий с GitHub ({}). Попробуйте позже.", resp.status()));
+        }
+        let batch: Vec<Release> = resp.json().await.map_err(|e| format!("Непонятный ответ GitHub: {e}"))?;
+        let last = batch.len() < 100;
+        for mut rel in batch {
+            if zapret_version(&rel).is_some() {
+                rel.zipball_url = Some(archive_url(owner, repo, &rel.tag_name));
+                releases.push(rel);
+            }
+        }
+        if last { break; }
+    }
+    if releases.is_empty() {
+        return Err("На GitHub не найдено совместимых версий Zapret.".into());
+    }
+    let releases = Arc::new(releases);
+    *CATALOG.lock().unwrap() = Some((Instant::now(), Arc::clone(&releases)));
+    Ok(releases)
+}
+
+#[tauri::command]
+pub async fn zapret_versions() -> Result<Vec<ZapretVersion>, String> {
+    Ok(zapret_catalog().await?.iter().map(|rel| ZapretVersion {
+        version: clean_version(&rel.tag_name),
+        prerelease: rel.prerelease,
+        published: rel.published_at.clone(),
+    }).collect())
+}
+
+fn selected_zapret(releases: &[Release], version: &str) -> Result<Release, String> {
+    releases.iter()
+        .find(|rel| clean_version(&rel.tag_name) == version)
+        .cloned().ok_or_else(|| "Выбранная версия Zapret недоступна на GitHub.".into())
+}
+
+async fn install_release(id: &str, version: Option<&str>) -> Result<Release, String> {
+    match (id, version) {
+        (_, None) => fetch_release(id).await,
+        ("discord", Some(v)) => selected_zapret(zapret_catalog().await?.as_slice(), v),
+        _ => Err("Выбрать версию можно только для Zapret (Discord).".into()),
     }
 }
 
@@ -524,35 +609,24 @@ pub async fn latest_component(id: String) -> Result<Latest, String> {
     })
 }
 
-/// Пользовательские списки (`lists/*-user.txt`) сохраняются при обновлении и переустановке.
-fn read_user_lists(dir: &Path) -> Vec<(String, Vec<u8>)> {
-    let Ok(rd) = fs::read_dir(dir.join("lists")) else {
-        return Vec::new();
+/// Копируем свои списки в подготовленную версию до остановки и удаления старой.
+fn copy_user_lists(previous: &Path, next: &Path) -> io::Result<()> {
+    let entries = match fs::read_dir(previous.join("lists")) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+        result => result?,
     };
-    rd.flatten()
-        .filter_map(|e| {
-            let name = e.file_name().to_string_lossy().to_string();
-            if name.ends_with("-user.txt") {
-                Some((name, fs::read(e.path()).ok()?))
-            } else {
-                None
-            }
-        })
-        .collect()
+    for entry in entries {
+        let entry = entry?;
+        let name = entry.file_name();
+        if name.to_string_lossy().ends_with("-user.txt") || name == "ipset-all.txt.backup" {
+            fs::create_dir_all(next.join("lists"))?;
+            fs::copy(entry.path(), next.join("lists").join(name))?;
+        }
+    }
+    Ok(())
 }
 
-fn restore_user_lists(dir: &Path, lists: &[(String, Vec<u8>)]) {
-    if lists.is_empty() {
-        return;
-    }
-    let d = dir.join("lists");
-    let _ = fs::create_dir_all(&d);
-    for (name, bytes) in lists {
-        let _ = fs::write(d.join(name), bytes);
-    }
-}
-
-/// Скачивает последний релиз, проверяет хеш и кладёт в `modules\<id>\<версия>`.
+/// Скачивает выбранный или последний релиз, проверяет хеш и кладёт в `modules\<id>\<версия>`.
 /// `force`: переустановка, даже если эта версия уже стоит. Работающий winws останавливается.
 #[tauri::command]
 pub async fn install_component(
@@ -560,15 +634,16 @@ pub async fn install_component(
     state: tauri::State<'_, crate::zapret::Zapret>,
     id: String,
     force: Option<bool>,
+    version: Option<String>,
 ) -> Result<String, String> {
     let force = force.unwrap_or(false);
-    let rel = fetch_release(&id).await?;
+    let rel = install_release(&id, version.as_deref()).await?;
     let version = safe_dir_name(&clean_version(&rel.tag_name))?;
     let root = modules_root()?;
     let target = root.join(&id).join(&version);
     // Первая сборка Telegram ставила exe: такая папка без исходников прокси не годится
     let broken = id == "telegram" && target.is_dir() && !target.join("proxy").is_dir();
-    if target.is_dir() && !force && !broken {
+    if id != "discord" && target.is_dir() && !force && !broken {
         record_installed(&root, &id, &version)?;
         return Ok(version);
     }
@@ -606,6 +681,9 @@ pub async fn install_component(
             }
         }
         let root_dir = root_dir.ok_or(last_err)?;
+        if id == "discord" {
+            crate::zapret::strategy_names(&root_dir)?;
+        }
         if id == "telegram" {
             // Python и библиотеки для запуска прокси без окна
             crate::telegram::ensure_runtime(&app).await?;
@@ -617,11 +695,10 @@ pub async fn install_component(
         let promote = || {
             // Свои списки читаем в критической секции, чтобы не перезаписать изменения параллельной установки
             let previous = read_state(&root).get(&id).map(|v| root.join(&id).join(v));
-            let saved = if target.is_dir() {
-                read_user_lists(&target)
-            } else {
-                previous.as_deref().map(read_user_lists).unwrap_or_default()
-            };
+            if let Some(previous) = previous {
+                copy_user_lists(&previous, &root_dir)
+                    .map_err(|e| format!("Не удалось сохранить свои списки: {e}"))?;
+            }
             if target.is_dir() {
                 fs::remove_dir_all(&target)
                     .map_err(|e| format!("Не удалось удалить старые файлы: {e}"))?;
@@ -630,7 +707,6 @@ pub async fn install_component(
                 .map_err(|e| e.to_string())?;
             fs::rename(&root_dir, &target)
                 .map_err(|e| format!("Не удалось переместить файлы: {e}"))?;
-            restore_user_lists(&target, &saved);
             Ok(())
         };
         if id == "telegram" {
@@ -1770,5 +1846,51 @@ mod tests {
             .contains("слишком много"));
         validate_extracted_tree(&root, small_limits(5, 2)).unwrap();
         let _ = fs::remove_dir_all(&root);
+    }
+    #[test]
+    fn zapret_catalog_filters_incompatible_and_unsafe_versions() {
+        let rel = |tag: &str, draft: bool| -> Release {
+            serde_json::from_value(serde_json::json!({ "tag_name": tag, "draft": draft })).unwrap()
+        };
+        assert_eq!(zapret_version(&rel("1.3.0", false)).as_deref(), Some("1.3.0"));
+        assert_eq!(zapret_version(&rel("v1.9.9d", false)).as_deref(), Some("1.9.9d"));
+        assert_eq!(zapret_version(&rel("2.0.0-rc3", false)).as_deref(), Some("2.0.0-rc3"));
+        assert!(zapret_version(&rel("2.0.0", true)).is_none());
+        for invalid in ["", "latest", "1.2.0", ".", "..", "1.10.4.", "1.10.4/../other", "1.10.4?x"] {
+            assert!(zapret_version(&rel(invalid, false)).is_none(), "{invalid}");
+        }
+    }
+
+    #[test]
+    fn selected_zapret_keeps_the_exact_tag_archive_and_digest() {
+        let releases: Vec<Release> = serde_json::from_value(serde_json::json!([
+            { "tag_name": "2.0.0", "zipball_url": "latest.zip" },
+            { "tag_name": "v1.10.4", "assets": [
+                { "name": "old.rar", "browser_download_url": "old.rar" },
+                { "name": "old.zip", "browser_download_url": "old.zip", "digest": "sha256:abc" }
+            ] }
+        ])).unwrap();
+        let selected = selected_zapret(&releases, "1.10.4").unwrap();
+        assert_eq!(selected.tag_name, "v1.10.4");
+        assert_eq!(pick_archive(&selected).unwrap(), ("old.zip".into(), Some("sha256:abc".into())));
+        assert!(selected_zapret(&releases, "1.10").is_err());
+        assert!(selected_zapret(&releases, "../other").is_err());
+    }
+
+    #[test]
+    fn zapret_switch_copies_custom_lists_only() {
+        let dir = std::env::temp_dir().join(format!("bunt-lists-{}", std::process::id()));
+        let (old, new) = (dir.join("old"), dir.join("new"));
+        fs::create_dir_all(old.join("lists")).unwrap();
+        fs::create_dir_all(new.join("lists")).unwrap();
+        fs::write(old.join("lists/list-general-user.txt"), "example.org").unwrap();
+        fs::write(old.join("lists/ipset-all.txt.backup"), "192.0.2.1").unwrap();
+        fs::write(old.join("lists/list-general.txt"), "old").unwrap();
+        fs::write(new.join("lists/list-general.txt"), "new").unwrap();
+        copy_user_lists(&old, &new).unwrap();
+        assert_eq!(fs::read_to_string(new.join("lists/list-general-user.txt")).unwrap(), "example.org");
+        assert_eq!(fs::read_to_string(new.join("lists/ipset-all.txt.backup")).unwrap(), "192.0.2.1");
+        assert_eq!(fs::read_to_string(new.join("lists/list-general.txt")).unwrap(), "new");
+        fs::remove_dir_all(dir).unwrap();
     }
 }

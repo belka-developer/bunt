@@ -157,16 +157,17 @@
                 <p class="sub">Один раздел вместо bat-файлов и service.bat. Стратегии и обновления берутся из репозитория Flowseal.</p>
               </div>
               <div class="head-sw">
+                <button class="btn sm" id="dVersionBtn" data-act="zapretVersions" title="Выбрать версию Zapret" hidden></button>
                 <span class="state" data-state="discord"></span><button class="sw" role="switch" data-svc="discord" aria-label="Zapret для Discord и YouTube"></button>
               </div>
             </div>
             <div class="panel install" id="inst-discord" hidden>
-              <span class="badge b-discord" id="instBadge-discord"></span>
+              <span class="badge b-discord" id="instBadge-discord"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg></span>
               <h3>Не установлено</h3>
-              <p class="sub">Компонент не входит в состав Бунта и не установлен. Нажмите «Установить», и Бунт скачает его из репозитория, проверит файлы и подготовит к работе.</p>
+              <p class="sub">Нажмите «Установить» для последней стабильной версии или выберите другой выпуск Flowseal.</p>
               <div class="inst-meta"><span>Источник: <b class="mono">Flowseal/zapret-discord-youtube</b></span><span>Версия на GitHub: <b class="mono" data-latest="discord">…</b></span></div>
               <div class="note mono" data-modpath hidden></div>
-              <div id="instAct-discord"></div>
+              <div class="inl" id="instAct-discord"></div>
             </div>
             <div data-body="discord">
             <div class="panel">

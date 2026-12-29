@@ -1122,6 +1122,7 @@ pub async fn zapret_service_install(
     ipset: String,
     game_tcp: Option<String>,
     game_udp: Option<String>,
+    start: Option<bool>,
 ) -> Result<ServiceStatus, String> {
     if strategy.contains(['/', '\\']) || strategy.contains("..") || !strategy.starts_with("general")
     {
@@ -1198,11 +1199,14 @@ pub async fn zapret_service_install(
             .creation_flags(CREATE_NO_WINDOW)
             .output();
     }
-    let _ = zapret::sc(&["start", "zapret"]);
-    tokio::time::sleep(Duration::from_millis(1500)).await;
-    if !service_running() {
-        let _ = zapret::sc(&["delete", "zapret"]);
-        return Err("Служба создана, но не запустилась, поэтому я её удалил. Проверьте стратегию на обычном запуске и права администратора.".into());
+    // При смене версии восстановить и остановленную службу, не включая запрет.
+    if start.unwrap_or(true) {
+        let _ = zapret::sc(&["start", "zapret"]);
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        if !service_running() {
+            let _ = zapret::sc(&["delete", "zapret"]);
+            return Err("Служба создана, но не запустилась, поэтому я её удалил. Проверьте стратегию на обычном запуске и права администратора.".into());
+        }
     }
     set_meta("service_strategy", strategy.clone().into());
     zapret::set_enabled(false);

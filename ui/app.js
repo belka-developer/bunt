@@ -379,11 +379,27 @@
   var SUFFIX = ['', 'ALT'];
   for (var q = 2; q <= 13; q++) SUFFIX.push('ALT' + q);
   SUFFIX = SUFFIX.concat(['EXP', 'FAKE TLS AUTO', 'FAKE TLS AUTO ALT', 'FAKE TLS AUTO ALT2', 'FAKE TLS AUTO ALT3', 'SIMPLE FAKE', 'SIMPLE FAKE ALT', 'SIMPLE FAKE ALT2']);
-  var STRAT_DEFS = SUFFIX.map(function (s) {
-    var g = !s ? 'Базовая' : /^ALT/.test(s) ? 'ALT' : s === 'EXP' ? 'Эксперимент' : /^FAKE/.test(s) ? 'Fake TLS' : 'Simple fake';
-    return { f: s ? 'general (' + s + ')' : 'general', t: s || 'general', g: g };
-  });
-  var STRATS = STRAT_DEFS.map(function (s) { return s.f; });
+  function strategyDef(name) {
+    var s = name.replace(/^general \((.+)\)$/, '$1');
+    var g = s === 'general' ? 'Базовая' : /^ALT/.test(s) ? 'ALT' : s === 'EXP' ? 'Эксперимент' : /^FAKE/.test(s) ? 'Fake TLS' : /^SIMPLE/.test(s) ? 'Simple fake' : 'Другая';
+    return { f: name, t: s, g: g };
+  }
+  /* В приложении набор стратегий зависит от файлов установленного релиза. */
+  var STRATS = inTauri ? [] : SUFFIX.map(function (s) { return s ? 'general (' + s + ')' : 'general'; });
+  function loadZapretStrategies() {
+    return T.core.invoke('zapret_strategies').then(function (names) {
+      STRATS = names.sort(function (a, b) { return a.localeCompare(b, 'ru', { numeric: true }); });
+      var d = S.discord;
+      if (STRATS.indexOf(d.strategy) < 0) {
+        d.strategy = STRATS.indexOf('general') >= 0 ? 'general' : STRATS[0];
+        d.mode = 'auto';
+      }
+    }).catch(function (err) {
+      STRATS = [];
+      S.discord.strategy = '';
+      failToast(err);
+    });
+  }
   /* что проверяем (то же, что в zapret.rs): нужен, чтобы показать строки до первой проверки */
   var TARGETS = [
     { id: 'discord', label: 'Discord', host: 'discord.com' },
@@ -430,7 +446,7 @@
     ],
     comps: [
       { id: 'app', name: 'Бунт', cur: '0.1.0', next: null, checked: true, rel: { version: '0.1.0', url: 'https://github.com/belka-developer/bunt/releases', body: '## Первая версия\n- Запрет для Discord и YouTube на основе zapret-discord-youtube\n- Обновление Бунта одной кнопкой\n- Значок в трее' }, cls: 'b-app', icon: 'mark', size: '8.4 МБ', src: 'belka-developer/bunt (GitHub)', sha: 'a91c07d2e5b3…4f60', notes: [], busy: null },
-      { id: 'discord', name: 'Zapret (Discord)', checked: true, cur: null, latest: '1.2.3', next: null, cls: 'b-discord', icon: 'chat', size: '12.4 МБ', src: 'Flowseal/zapret-discord-youtube (GitHub)', sha: '3f8e2c4d6a1b…9e07', notes: [], busy: null },
+      { id: 'discord', name: 'Zapret (Discord)', checked: true, cur: null, latest: '2.0.0', next: null, cls: 'b-discord', icon: 'chat', size: '12.4 МБ', src: 'Flowseal/zapret-discord-youtube (GitHub)', sha: '3f8e2c4d6a1b…9e07', notes: [], busy: null },
       { id: 'telegram', name: 'Zapret (Telegram)', cur: null, latest: '1.2.4', next: null, cls: 'b-telegram', icon: 'plane', size: '3.1 МБ', src: 'Flowseal/tg-ws-proxy (GitHub)', sha: '7be04a19c3d8…12ff', notes: [], busy: null },
       { id: 'fptn', name: 'FPTN', cur: null, latest: '0.4.6', next: null, cls: 'b-fptn', icon: 'tunnel', size: '58.5 МБ', src: 'fptn-project/fptn (GitHub)', sha: '–', notes: [], busy: null },
       { id: 'vless', name: 'VLESS (Xray-core)', cur: null, latest: '26.3.27', next: null, cls: 'b-vless', icon: 'net', size: '30 МБ', src: 'XTLS/Xray-core (GitHub)', sha: '–', notes: [], busy: null },
@@ -523,6 +539,7 @@
         '<span class="who"><span class="card-name">' + s.name + '</span><span class="state">' + esc(state) + '</span></span></div>' +
         action + '</div>' + progress +
         '<div class="meta"><div>Последняя версия: <b>' + esc(c.latest || c.cur || '…') + '</b></div>' +
+        (id === 'discord' && !busy ? '<button class="btn sm" data-act="zapretVersions">Выбрать версию</button>' : '') +
         '<div class="repo-label">' + esc(s.repo.replace('https://github.com/', '')) + '</div></div></article>';
     }).join('');
   }
@@ -545,7 +562,8 @@
       document.querySelector('[data-latest="' + id + '"]').textContent = c.latest || '…';
       $('#instAct-' + id).innerHTML = c.busy != null
         ? '<span class="bar-track"><span class="bar-fill" style="width:' + c.busy + '%"></span></span><div class="note mt-s">' + (id === 'telegram' || id === 'fptn' || id === 'wg' || id === 'vless' || id === 'proxy' ? esc(c.stage || 'Готовим установку') + '… ' + c.busy + '%. Это займёт около минуты.' : 'Скачиваем и проверяем файлы… ' + c.busy + '%') + '</div>'
-        : '<button class="btn primary" data-act="installComp" data-arg="' + id + '">' + ico('plus') + 'Установить</button>';
+        : '<button class="btn primary" data-act="installComp" data-arg="' + id + '">' + ico('plus') + 'Установить</button>' +
+          (id === 'discord' ? '<button class="btn" data-act="zapretVersions">Выбрать версию</button>' : '');
     });
   }
 
@@ -645,12 +663,18 @@
 
   function renderDiscord() {
     var d = S.discord;
-    $('#stratNow').textContent = d.strategy;
+    var c = comp('discord'), busy = c.busy != null;
+    $('#dVersionBtn').hidden = !c.cur;
+    $('#dVersionBtn').disabled = busy || testing || probing || S.svc.busy;
+    $('#dVersionBtn').textContent = busy ? 'Установка ' + c.busy + '%' : 'Версия ' + (c.cur || '–') + ' ▾';
+    $$('.sw[data-svc="discord"]').forEach(function (b) { b.disabled = busy; });
+    $('[data-body="discord"]').inert = busy;
+    $('#stratNow').textContent = d.strategy || 'Нет доступных стратегий';
     var cr = d.results[d.strategy];
     $('#stratWhen').textContent = (d.mode === 'auto' ? 'Подобрана автоматически' : 'Выбрана вручную') + ' · ' +
       (cr && !cr.error ? 'проверена ' + fmtAt(cr.at) + ': открывается ' + okCount(cr) + ' из ' + cr.checks.length : cr ? 'не запустилась при проверке' : 'ещё не проверялась');
-    $('#btnTest').disabled = testing;
-    $('#btnCheck').disabled = testing;
+    $('#btnTest').disabled = testing || !STRATS.length;
+    $('#btnCheck').disabled = testing || !STRATS.length;
     $('#btnCancel').hidden = !testing;
     $('#btnProbe').disabled = testing || probing;
     var sh = Number(d.scanHours) || 0;
@@ -658,7 +682,7 @@
       : (S.on.discord ? 'Последняя: ' + (d.scanLast ? fmtAt(d.scanLast) : 'ещё не было') + '. Если что-то перестанет открываться, Бунт подберёт другую стратегию'
         : 'Работает, пока включён запрет и открыт Бунт');
     $('#stratLine').hidden = testing;
-    $('#stratWhen').hidden = testing;
+    $('#stratWhen').hidden = testing || !d.strategy;
     $('#testBox').hidden = !testing;
     $('#ipsetWarn').hidden = d.ipset !== 'any';
     $('#ipsetDesc').textContent = { none: 'none: IP-адреса не проверяются', loaded: 'loaded: IP проверяется по списку ipset-all.txt', any: 'any: любой IP попадает под фильтр' }[d.ipset];
@@ -675,7 +699,7 @@
       var n = l.count != null ? l.count : l.text.split('\n').map(function (x) { return x.trim(); }).filter(function (x) { return x && x.charAt(0) !== '#'; }).length;
       return '<div class="row"><div class="lbl">' + esc(l.title) + '<small class="mono">' + esc(l.file) + '</small></div><div class="inl"><span class="tag">записей: ' + n + '</span><button class="btn sm" data-act="editList" data-arg="' + k + '">' + (ed ? 'Редактировать' : 'Открыть') + '</button></div></div>';
     }).join('');
-    $('#strats').innerHTML = STRAT_DEFS.map(function (s) {
+    $('#strats').innerHTML = STRATS.map(strategyDef).map(function (s) {
       var r = d.results[s.f], cur = d.strategy === s.f;
       var cls = (cur ? 'cur ' : '') + (scanning === s.f || (probing && cur && S.on.discord) ? 'scan ' : '') + (flash === s.f ? 'win' : '');
       return '<button class="strat ' + cls + '" data-strat="' + esc(s.f) + '" aria-pressed="' + cur + '">' +
@@ -754,7 +778,7 @@
   }
   function scanDue() {
     var d = S.discord, h = Number(d.scanHours) || 0;
-    if (!inTauri || !h || !S.on.discord || !installed('discord') || testing || probing || S.admin === false || vpnRunning()) return false;
+    if (!inTauri || !h || !S.on.discord || !installed('discord') || comp('discord').busy != null || testing || probing || S.admin === false || vpnRunning()) return false;
     return Math.floor(Date.now() / 1000) - d.scanLast >= h * 3600;
   }
   function autoScan() {
@@ -813,7 +837,8 @@
       S.discord.ipsetUpdated = r.ipset_updated ? fmtAt(r.ipset_updated) : 'ещё не обновляли';
       renderDiscord();
     }).catch(function () {});
-    T.core.invoke('zapret_service_status').then(function (r) { S.svc.installed = r.installed; S.svc.running = r.running; S.svc.strategy = r.strategy || ''; S.svc.foreign = r.foreign; renderDiscord(); }).catch(function () {});
+    T.core.invoke('zapret_ws_get').then(function (m) { S.discord.ytws = m; renderDiscord(); sync(); }).catch(function () {});
+    T.core.invoke('zapret_service_status').then(function (r) { if (S.svc.busy) return; S.svc.installed = r.installed; S.svc.running = r.running; S.svc.strategy = r.strategy || ''; S.svc.foreign = r.foreign; renderDiscord(); }).catch(function () {});
     T.core.invoke('zapret_hosts_status').then(function (r) { S.hosts.installed = r.installed; S.hosts.entries = r.entries; S.hosts.youtube = r.youtube || []; renderDiscord(); }).catch(function () {});
     T.core.invoke('zapret_targets_get').then(function (r) { S.discord.custom = r || []; renderDiscord(); }).catch(function () {});
   }
@@ -1023,18 +1048,21 @@
     ve.textContent = S.verErr ? 'Не удалось проверить обновления: ' + S.verErr : '';
     $('#verList').innerHTML = live().filter(function (c) { return c.id === 'app' || installed(c.id); }).map(function (c) {
       var unchecked = !c.checked && (c.id === 'app' || REAL[c.id]);
-      var latest = c.next || (unchecked ? '…' : (c.cur || c.latest || '…')), stat;
+      var latest = c.next || (unchecked ? '…' : (c.latest || c.cur || '…')), stat;
       if (c.busy != null) stat = '<span class="tag">' + c.busy + '%</span>';
       else if (!c.cur) stat = '<span class="tag">Не установлено</span>';
       else if (c.next) stat = '<button class="btn sm primary" data-act="updateOne" data-arg="' + c.id + '">Обновить</button>';
       else if (unchecked) stat = isChecking() ? '<span class="tag"><span class="spin"></span>Проверяем…</span>' : '<span class="tag">Не проверено</span>';
       else stat = '<span class="tag ok">Актуально</span>';
+      var more = c.id === 'discord' ? '<button class="btn sm" data-act="zapretVersions">Выбрать версию</button>' : '';
+      if (c.id === 'discord' && inTauri) more += '<button class="btn sm" data-act="reinstallAsk" data-arg="discord">Переустановить</button>';
       return '<div class="vrow"><div class="vwho"><span class="badge sm ' + c.cls + '">' + ico(c.icon) + '</span>' +
         '<span class="pn"><b>' + c.name + (appMode && c.demo ? ' <span class="tag">демо</span>' : '') + '</b><small>' + esc(c.src) + '</small></span></div>' +
-        '<div class="vcell"><small>Установлено</small><span class="v">' + (c.cur || 'Не установлено') + '</span></div>' +
-        '<div class="vcell"><small>На GitHub</small><span class="v ' + (c.next ? 'new' : '') + '">' + latest + '</span></div>' +
+        '<div class="vcell"><small>Установлено</small><span class="v">' + esc(c.cur || 'Не установлено') + '</span></div>' +
+        '<div class="vcell"><small>На GitHub</small><span class="v ' + (c.next ? 'new' : '') + '">' + esc(latest) + '</span></div>' +
         '<div class="vstat">' + stat + '</div>' +
         (c.busy != null ? '<div class="vbar"><span class="bar-track"><span class="bar-fill" style="width:' + Math.max(c.busy, 3) + '%"></span></span><small>' + esc(c.stage ? c.stage + '…' : 'Загрузка…') + '</small></div>' : '') +
+        (more && c.busy == null ? '<div class="vmore">' + more + '</div>' : '') +
         '</div>';
     }).join('');
   }
@@ -1536,7 +1564,8 @@
     });
   }
   function realDiscord(on, quiet, skipCheck) {
-    if (zBusy) return;
+    if (zBusy || comp('discord').busy != null) return;
+    if (on && !STRATS.length) { if (!quiet) toast('Нет доступных стратегий. Проверьте установку Zapret.', 'warn'); return; }
     if (on && adminNeeded(quiet)) return;
     if (on && !skipCheck) {
       zBusy = true;
@@ -3083,6 +3112,93 @@
       c.checked = true;
     }).catch(function (err) { S.verErr = String(err); comp(id).checked = true; });
   }
+  function zapretVersions() {
+    var c = comp('discord');
+    if (c.busy != null) return;
+    var cancel = '<button class="btn" data-act="closeModal">Отмена</button>';
+    openModal('Выбрать версию Zapret', '<p id="zapretLoading" class="note" role="status">Загружаем версии с GitHub…</p>', cancel);
+    var loading = $('#zapretLoading');
+    var request = inTauri ? T.core.invoke('zapret_versions') : Promise.resolve([
+      { version: c.latest }, { version: '2.0.0-rc3', prerelease: true }, { version: '1.10.4' }, { version: '1.9.9d' }
+    ]);
+    request.then(function (versions) {
+      if (!loading.isConnected || $('#modal').hidden) return;
+      if (!versions.length) throw new Error('Нет доступных версий Zapret.');
+      $('#mBody').innerHTML =
+        '<label for="zapretVersion">Версия для установки' + (c.cur ? ' · сейчас ' + esc(c.cur) : '') + '</label>' +
+        '<select class="field" id="zapretVersion"></select>' +
+        '<p class="note">В старых версиях могут отсутствовать некоторые фильтры и стратегии. Если текущей стратегии нет, Бунт выберет базовую или первую доступную.</p>' +
+        (c.cur ? '<p class="note">Свои списки сохранятся. Если Zapret включён, он перезапустится.</p>' : '');
+      $('#mFoot').innerHTML = cancel + '<button id="zapretApply" class="btn primary" data-act="zapretApply">Установить</button>';
+      var select = $('#zapretVersion'), apply = $('#zapretApply');
+      versions.forEach(function (r) {
+        var title = r.version;
+        if (r.version === c.latest) title += ' · последняя стабильная';
+        if (r.prerelease) title += ' · предварительная';
+        if (r.version === c.cur) title += ' · установлена';
+        if (r.published) title += ' · ' + new Date(r.published).toLocaleDateString('ru-RU');
+        select.add(new Option(title, r.version));
+      });
+      select.value = c.cur || c.latest || '';
+      if (select.selectedIndex < 0) select.selectedIndex = 0;
+      select.onchange = function () {
+        apply.disabled = select.value === c.cur;
+        apply.textContent = apply.disabled ? 'Уже установлена' : 'Установить ' + select.value;
+      };
+      select.onchange();
+      select.focus();
+    }).catch(function (err) {
+      if (!loading.isConnected || $('#modal').hidden) return;
+      loading.textContent = String(err);
+      $('#mFoot').innerHTML = cancel + '<button class="btn primary" data-act="zapretVersions">Повторить</button>';
+    });
+  }
+  async function installZapret(version, force) {
+    var c = comp('discord'), d = S.discord;
+    if (c.busy != null || adminNeeded() || (version && version === c.cur && !force)) return;
+    if (testing || probing || zBusy || S.svc.busy) {
+      toast('Дождитесь окончания проверки или переключения Zapret.', 'warn');
+      return;
+    }
+    var wasOn = S.on.discord, service, v;
+    c.busy = 0;
+    addLog({ svc: c.name, m: 'Загрузка ' + (version ? 'версии ' + version : 'последней версии') + ' с GitHub…' });
+    renderAll();
+    try {
+      if (inTauri) {
+        if (c.cur) service = await T.core.invoke('zapret_service_status');
+        v = await T.core.invoke('install_component', { id: 'discord', version: version || null, force: !!force });
+      } else {
+        v = version || c.latest;
+        await new Promise(function (resolve) { setTimeout(resolve, 600); });
+      }
+    } catch (err) {
+      c.busy = null;
+      addLog({ svc: c.name, m: 'Ошибка установки: ' + err });
+      toast('Не удалось установить Zapret. ' + String(err).slice(0, 200), 'warn');
+      renderAll();
+      return;
+    }
+    if (c.cur !== v) { d.results = {}; d.free = null; }
+    c.cur = v;
+    if (!version) { c.latest = v; c.checked = true; }
+    c.next = c.latest && c.latest !== v ? c.latest : null;
+    if (inTauri) {
+      S.on.discord = false;
+      if (service && service.installed && service.strategy) d.strategy = service.strategy;
+      await loadZapretStrategies();
+      refreshDiscordExtras();
+      if (!c.latest) refreshLatest('discord').then(renderAll);
+    }
+    c.busy = null;
+    addLog({ svc: c.name, m: 'Установлена версия ' + v + '.', ok: true });
+    toast('Установлен Zapret ' + v);
+    renderAll();
+    if (inTauri && STRATS.length) {
+      if (service && service.installed) ACT.svcInstall(service.running);
+      else if (wasOn) realDiscord(true, false);
+    }
+  }
   function installReal(id) {
     var c = comp(id);
     if (adminNeeded()) return;
@@ -3109,6 +3225,12 @@
   /* переустановка и удаление компонентов */
   function reinstallAsk(id) {
     var c = comp(id);
+    if (id === 'discord') {
+      openModal('Переустановить Zapret ' + c.cur,
+        '<p>Бунт заново скачает установленную версию с GitHub. Свои списки сохранятся. Если Zapret включён, он перезапустится.</p>',
+        '<button class="btn" data-act="closeModal">Отмена</button><button class="btn primary" data-act="reinstallDo" data-arg="discord">Переустановить</button>');
+      return;
+    }
     openModal('Переустановить: ' + c.name,
       '<p>Файлы будут скачаны с GitHub заново (последняя версия) и заменят установленные. Если запрет был включён, он перезапустится.</p><p class="note">' + (id === 'telegram' ? 'Порт и ссылка для Telegram останутся прежними.' : id === 'fptn' ? 'Токен и настройки FPTN сохранятся. Если VPN был включён, он подключится заново.' : id === 'wg' ? 'Профили и ключи сохранятся. Если туннель был включён, Бунт отключит его на время установки и подключит заново.' : id === 'vless' ? 'Серверы, подписки и правила сохранятся. Если VLESS был включён, Бунт отключит его на время установки и подключит заново.' : id === 'proxy' ? 'Список прокси и настройки сохранятся. Если Proxy был включён, Бунт отключит его на время установки и подключит заново.' : 'Ваши списки доменов и IP сохранятся.') + '</p>',
       '<button class="btn" data-act="closeModal">Отмена</button><button class="btn primary" data-act="reinstallDo" data-arg="' + id + '">Переустановить</button>');
@@ -3117,6 +3239,7 @@
     closeModal();
     var c = comp(id);
     if (!c || c.busy != null || adminNeeded()) return;
+    if (id === 'discord') { installZapret(c.cur, true); return; }
     var was = !!S.on[id];
     c.busy = 0;
     addLog({ svc: c.name, m: 'Переустановка: загрузка из ' + c.src.replace(/ \(GitHub\)/, '') + '…' });
@@ -3126,7 +3249,7 @@
       addLog({ svc: c.name, m: 'Переустановлено: ' + v + '. Хеш проверен.', ok: true });
       toast(c.name + ': переустановлено');
       renderAll();
-      if (was) { if (id === 'telegram') realTelegram(true, true); else if (id === 'fptn') realFptn(true, true); else if (id === 'wg') realWg(true, true); else if (id === 'vless') realVless(true, true); else if (id === 'proxy') realProxy(true, true); else realDiscord(true, true); }
+      if (was) { if (id === 'telegram') realTelegram(true, true); else if (id === 'fptn') realFptn(true, true); else if (id === 'wg') realWg(true, true); else if (id === 'vless') realVless(true, true); else if (id === 'proxy') realProxy(true, true); }
     }).catch(function (err) {
       c.busy = null; c.stage = null;
       addLog({ svc: c.name, m: 'Ошибка переустановки: ' + err });
@@ -3164,6 +3287,7 @@
   function installComp(id) {
     var c = comp(id);
     if (!c || c.cur || c.busy != null) return;
+    if (id === 'discord') { installZapret(); return; }
     if (inTauri && REAL[id]) { installReal(id); return; }
     c.busy = 0;
     addLog({ svc: c.name, m: 'Загрузка версии ' + c.latest + ' из ' + c.src.replace(/ \(GitHub\)/, '') + '…' });
@@ -3182,6 +3306,7 @@
   function updateOne(id) {
     var c = S.comps.filter(function (x) { return x.id === id; })[0];
     if (!c || !c.next || c.busy != null) return;
+    if (id === 'discord') { installZapret(); return; }
     if (inTauri && REAL[id]) { installReal(id); return; }
     if (inTauri && id === 'app') {
       c.busy = 0;
@@ -3301,6 +3426,12 @@
   function closeModal() { $('#modal').hidden = true; }
 
   var ACT = {
+    zapretVersions: zapretVersions,
+    zapretApply: function () {
+      var version = $('#zapretVersion').value;
+      closeModal();
+      if (version) installZapret(version);
+    },
     editList: function (k) {
       var l = S.lists[k], ed = l.editable !== false;
       openModal(l.file,
@@ -3422,15 +3553,15 @@
     clearCache: function () {
       T.core.invoke('zapret_clear_discord_cache').then(function (r) { toast('Кэш очищен: ' + r.join(', ') + '. Discord закрыт, откройте его снова.'); }).catch(failToast);
     },
-    svcInstall: function () {
+    svcInstall: function (start) {
       if (!inTauri) { onlyInApp(); return; }
       var d = S.discord;
       S.svc.busy = true; renderDiscord();
       addLog({ svc: 'Zapret (Discord)', m: 'Устанавливаем службу Windows со стратегией ' + d.strategy + '…' });
-      T.core.invoke('zapret_service_install', { strategy: d.strategy, game: d.game, ipset: d.ipset, gameTcp: d.tcpPorts, gameUdp: d.udpPorts }).then(function (r) {
+      T.core.invoke('zapret_service_install', { strategy: d.strategy, game: d.game, ipset: d.ipset, gameTcp: d.tcpPorts, gameUdp: d.udpPorts, start: start !== false }).then(function (r) {
         S.svc.busy = false; S.svc.installed = r.installed; S.svc.running = r.running; S.svc.strategy = r.strategy || ''; S.svc.foreign = r.foreign;
         S.on.discord = r.running;
-        addLog({ svc: 'Zapret (Discord)', m: 'Служба установлена и работает.', ok: true });
+        addLog({ svc: 'Zapret (Discord)', m: r.running ? 'Служба установлена и работает.' : 'Служба установлена и остановлена.', ok: true });
         toast('Служба установлена. Запрет будет запускаться вместе с Windows.');
         renderAll();
       }).catch(function (e) { S.svc.busy = false; renderDiscord(); failToast(e); refreshDiscordExtras(); });
@@ -3824,14 +3955,17 @@
       if (!comp('discord').cur) return;
       /* запрет мог остаться включённым (обновление Бунта) или быть включён пользователем до выхода */
       refreshDiscordExtras();
-      T.core.invoke('zapret_ws_get').then(function (m) { S.discord.ytws = m; renderAll(); }).catch(function () {});
-      T.core.invoke('zapret_status').then(function (st) {
+      loadZapretStrategies().then(function () {
+        renderDiscord();
+        return T.core.invoke('zapret_status');
+      }).then(function (st) {
         var d = S.discord;
         if (st.strategy && STRATS.indexOf(st.strategy) >= 0) { d.strategy = st.strategy; d.mode = 'manual'; }
         if (st.game) d.game = st.game;
         if (st.game_tcp) d.tcpPorts = st.game_tcp;
         if (st.game_udp) d.udpPorts = st.game_udp;
         if (st.ipset) d.ipset = st.ipset;
+        renderAll();
         if (st.running) {
           S.on.discord = true;
           addLog({ svc: 'Zapret (Discord)', m: 'Запрет уже работал. Бунт подхватил его.', ok: true });

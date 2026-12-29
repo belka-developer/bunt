@@ -277,7 +277,7 @@ pub(crate) fn parse_strategy(
     let lists = format!("{}\\", dir.join("lists").display());
     let lua = format!("{}\\", dir.join("lua").display());
     let (ws_options, ws_profile) = youtube_ws(&youtube_ws_mode(Some(dir)), &lua);
-    parse_bat(
+    let mut parsed = parse_bat(
         bat,
         &BatVars {
             bin: &bin,
@@ -289,7 +289,19 @@ pub(crate) fn parse_strategy(
             ws_options: &ws_options,
             ws_profile: &ws_profile,
         },
-    )
+    )?;
+    // В ранних релизах пути к спискам относительны корню релиза. Бунт запускает
+    // процесс из bin, а у службы Windows рабочая папка может быть совсем другой.
+    for arg in &mut parsed.args {
+        if let Some((key, file)) = arg.split_once('=') {
+            if matches!(key, "--hostlist" | "--hostlist-exclude" | "--ipset" | "--ipset-exclude")
+                && !file.contains(['/', '\\', ':']) && dir.join(file).is_file()
+            {
+                *arg = format!("{key}={}", dir.join(file).display());
+            }
+        }
+    }
+    Ok(parsed)
 }
 
 fn replace_ci(s: &str, from: &str, to: &str) -> String {
@@ -513,19 +525,30 @@ fn tail(path: &Path) -> String {
     lines.into_iter().rev().collect::<Vec<_>>().join(" | ")
 }
 
-/// Названия стратегий установленной версии: все `general*.bat`.
-#[tauri::command]
-pub async fn zapret_strategies() -> Result<Vec<String>, String> {
-    let dir = crate::modules::active_dir("discord")?;
-    let mut names: Vec<String> = fs::read_dir(dir)
-        .map_err(|e| e.to_string())?
-        .flatten()
-        .filter_map(|e| e.file_name().into_string().ok())
-        .filter(|n| n.starts_with("general") && n.to_lowercase().ends_with(".bat"))
-        .map(|n| n[..n.len() - 4].to_string())
-        .collect();
+/// Проверяем и распакованный архив до замены, и уже установленную версию.
+pub(crate) fn strategy_names(dir: &Path) -> Result<Vec<String>, String> {
+    let mut names = Vec::new();
+    for entry in fs::read_dir(dir).map_err(|e| e.to_string())?.flatten() {
+        let Ok(name) = entry.file_name().into_string() else { continue };
+        if !name.starts_with("general") || !name.to_lowercase().ends_with(".bat") || name.contains("..") {
+            continue;
+        }
+        let Ok(bat) = fs::read_to_string(entry.path()) else { continue };
+        let Ok(parsed) = parse_strategy(dir, &bat, "12", "12", "12") else { continue };
+        if dir.join("bin").join(parsed.exe).is_file() {
+            names.push(name[..name.len() - 4].to_string());
+        }
+    }
+    if names.is_empty() {
+        return Err("Не найдено совместимых стратегий general*.bat и файлов winws.exe или winws2.exe. Проверьте версию Zapret и карантин антивируса.".into());
+    }
     names.sort();
     Ok(names)
+}
+
+#[tauri::command]
+pub async fn zapret_strategies() -> Result<Vec<String>, String> {
+    strategy_names(&crate::modules::active_dir("discord")?)
 }
 
 /// Запускает winws со стратегией. `game`: disabled | all | tcp | udp. `ipset`: none | loaded | any.
@@ -1321,6 +1344,25 @@ mod tests {
         assert_eq!(p.args[0], "--wf-tcp=80,443,12");
         assert!(p.args.iter().any(|a| a == "--dpi-desync=fake"));
         assert!(parse_bat("@echo off\r\necho hi", &vars("", "")).is_err());
+    }
+
+    #[test]
+    fn strategies_require_a_matching_binary_and_resolve_legacy_lists() {
+        let dir = std::env::temp_dir().join(format!("bunt-strategies-{}", std::process::id()));
+        fs::create_dir_all(dir.join("bin")).unwrap();
+        let old = r#"start "" "%BIN%winws.exe" --hostlist="list-general.txt""#;
+        fs::write(dir.join("general.bat"), old).unwrap();
+        fs::write(dir.join("general (ALT14).bat"), NEW_BAT).unwrap();
+        fs::write(dir.join("service.bat"), old).unwrap();
+        fs::write(dir.join("list-general.txt"), "example.org").unwrap();
+        assert!(strategy_names(&dir).is_err());
+        fs::write(dir.join("bin/winws.exe"), []).unwrap();
+        assert_eq!(strategy_names(&dir).unwrap(), ["general"]);
+        let parsed = parse_strategy(&dir, old, "12", "12", "12").unwrap();
+        assert_eq!(parsed.args, [format!("--hostlist={}", dir.join("list-general.txt").display())]);
+        fs::write(dir.join("bin/winws2.exe"), []).unwrap();
+        assert_eq!(strategy_names(&dir).unwrap(), ["general", "general (ALT14)"]);
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
